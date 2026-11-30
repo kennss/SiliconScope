@@ -1,7 +1,7 @@
 //
 //  File:      LinuxServerView.swift
 //  Created:   2026-07-22
-//  Updated:   2026-11-23
+//  Updated:   2026-11-30
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Detail dashboard for a remote LINUX / NVIDIA server — GPU-centric, distinct from the
 //             Mac layout. The header carries the machine's identity (OS, agent, cores, RAM, GPU,
@@ -16,9 +16,10 @@
 //             Deliberately omits Apple-only concepts (ANE / E-P / Media).
 //  Notes:     Reuses the app's shared `WellChart` / `TrendWell` + `MetricPalette` (NOT Swift Charts)
 //             so it matches the local cards — GPU=green, VRAM=sky-cyan, CPU=blue, RAM=amber. Each
-//             chart card stacks two wells on 0…1 (util ÷100; VRAM/RAM fractions as-is): utilisation
-//             as bars, one per sample, and memory in use as a line under it. The caption's tinted
-//             metric word (GPU/VRAM/CPU/RAM) is the legend.
+//             chart card stacks two equal wells on 0…1 (util ÷100; VRAM/RAM fractions as-is), both
+//             bars, one per sample: utilisation above, memory in use below. Memory is bars here, not
+//             the line the local Memory card keeps, so the two wells read as one pair on one grid.
+//             The caption's tinted metric word (GPU/VRAM/CPU/RAM) is the legend.
 //             Driven by remote MachineMetrics + FleetMonitor's rolling history.
 //
 import SwiftUI
@@ -88,7 +89,8 @@ struct LinuxServerView: View {
                         // nil disks = an agent too old to report them → no card, not an empty one.
                         if let disks = m.disks, !disks.isEmpty { storageCard(disks) }
                     }
-                    .frame(height: Layout.Row.graphed)
+                    // The GPU row's height, so the two chart cards (and their wells) match.
+                    .frame(height: Layout.Row.dense)
                 }
             }
             .padding(Space.page)
@@ -233,22 +235,22 @@ struct LinuxServerView: View {
         Text(s).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
     }
 
-    /// A card with a tinted value caption, utilisation `a` as bars and memory in use `b` as a line
-    /// in a shorter well under it, both on 0…1 (values pre-normalized by the caller) — the local
-    /// cards' form: bars for what moves tick to tick, a line for a slow level.
+    /// A card with a tinted value caption, utilisation `a` and memory in use `b` as bars in two
+    /// wells of equal height, one above the other, both on 0…1 (values pre-normalized by the
+    /// caller), so a sample's two readings sit in the same column.
     private func dualChart(title: String, caption: Text,
                            _ a: [Double], _ ca: Color, _ b: [Double], _ cb: Color) -> some View {
         card(title) {
             caption.fixedSize(horizontal: false, vertical: true)
-            // The bars take whatever height the row leaves, so the card fits its row instead of
-            // setting the row's height.
+            // The two wells split whatever height the row leaves, so the card fits its row instead
+            // of setting the row's height.
             if history.isEmpty {
                 Color.clear.frame(maxHeight: .infinity)
             } else {
                 WellChart(values: a, color: ca, ceiling: 1)
                     .frame(maxHeight: .infinity)
-                TrendWell(values: b, color: cb, axis: .fraction, fills: true, onBarGrid: true)
-                    .frame(height: Layout.Meter.wellCompact)
+                WellChart(values: b, color: cb, ceiling: 1)
+                    .frame(maxHeight: .infinity)
             }
         }
     }

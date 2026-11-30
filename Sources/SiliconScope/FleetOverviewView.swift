@@ -1,14 +1,14 @@
 //
 //  File:      FleetOverviewView.swift
 //  Created:   2026-07-22
-//  Updated:   2026-11-23
+//  Updated:   2026-11-30
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  At-a-glance view of every machine at once — an adaptive grid of compact tiles. THIS
 //             MAC is always the first tile (a laptop glyph, taps through to its full dashboard);
 //             discovered remote agents follow. Each tile charts its machine the way the local
 //             dashboard does: a row per pair (GPU | VRAM, CPU | RAM, and on a Mac ANE | Mem BW), each
-//             row two wells side by side — bars, one per sample, for what moves tick to tick, and a
-//             line for memory in use, a slow level. The caption's metric word is tinted its chart's
+//             row two wells of bars side by side, one bar per sample. Memory in use is bars too, not
+//             the local Memory card's line, so a tile's wells all read alike. The caption's metric word is tinted its chart's
 //             color, so it doubles as the legend. So a fleet of GPU boxes / Mac servers reads in
 //             one screen ("which box is busy / idle / hot right now"). With no remote machine yet,
 //             the page carries the install command (copyable) and a link to docs/fleet.md. A tile
@@ -123,7 +123,7 @@ private struct FleetTile: View {
                     ForEach(m.gpus) { g in
                         gpuCaption(g, numbered: m.gpus.count > 1, apple: m.apple)
                         miniPair(history.gpuUtil(g), MetricPalette.gpuC,
-                                 level: history.vramFrac(g), MetricPalette.gpuMemC)
+                                 history.vramFrac(g), MetricPalette.gpuMemC)
                     }
                 } else {
                     ForEach(m.gpus.prefix(Self.gpuLines)) { g in gpuCaption(g, numbered: true, apple: m.apple) }
@@ -134,11 +134,11 @@ private struct FleetTile: View {
                 }
                 cpuCaption(m)
                 miniPair(history.map { $0.cpu / 100 }, MetricPalette.cpuC,
-                         level: history.map { $0.memFrac }, MetricPalette.ramC)
+                         history.map { $0.memFrac }, MetricPalette.ramC)
                 if let a = m.apple {   // Apple-only signature metrics: ANE + memory bandwidth
                     aneCaption(a)
                     miniPair(history.map { $0.aneFrac }, MetricPalette.aneC,
-                             bars: history.map { $0.bwFrac }, MetricPalette.mediaC)
+                             history.map { $0.bwFrac }, MetricPalette.mediaC)
                 }
                 if let o = m.llm?.ollama, o.running {
                     let loaded = o.loaded.first?.name
@@ -231,31 +231,18 @@ private struct FleetTile: View {
     private func tag(_ s: String, _ c: Color) -> Text { Text(s).foregroundStyle(c).bold() }
     private func dim(_ s: String) -> Text { Text(s).foregroundStyle(.secondary) }
 
-    /// A busy series as bars beside a memory level as a line, each in its own well on 0…1 (values
-    /// pre-normalized by the caller). Bars cannot be overlaid without hiding each other, so the
-    /// pair sits side by side. Flexes to fill the tile's spare height so 2-row and 3-row tiles
-    /// stay the same size.
-    private func miniPair(_ a: [Double], _ ca: Color, level b: [Double], _ cb: Color) -> some View {
-        miniRow {
-            WellChart(values: a, color: ca, ceiling: 1)
-            TrendWell(values: b, color: cb, axis: .fraction, fills: true, onBarGrid: true)
-        }
-    }
-
-    /// Two busy series, both as bars, side by side (ANE | memory bandwidth).
-    private func miniPair(_ a: [Double], _ ca: Color, bars b: [Double], _ cb: Color) -> some View {
-        miniRow {
-            WellChart(values: a, color: ca, ceiling: 1)
-            WellChart(values: b, color: cb, ceiling: 1)
-        }
-    }
-
-    private func miniRow<Content: View>(@ViewBuilder _ wells: () -> Content) -> some View {
+    /// Two series as bars, each in its own well on 0…1 (values pre-normalized by the caller), side
+    /// by side because bars cannot be overlaid without hiding each other. Flexes to fill the
+    /// tile's spare height so 2-row and 3-row tiles stay the same size.
+    private func miniPair(_ a: [Double], _ ca: Color, _ b: [Double], _ cb: Color) -> some View {
         Group {
             if history.isEmpty {
                 Color.clear
             } else {
-                HStack(spacing: Space.tight) { wells() }
+                HStack(spacing: Space.tight) {
+                    WellChart(values: a, color: ca, ceiling: 1)
+                    WellChart(values: b, color: cb, ceiling: 1)
+                }
             }
         }
         .frame(maxWidth: .infinity, minHeight: 26, maxHeight: .infinity)

@@ -1,7 +1,7 @@
 //
 //  File:      Theme.swift
 //  Created:   2026-06-08
-//  Updated:   2026-11-23
+//  Updated:   2026-11-30
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Shared visual language and reusable UI atoms (Card, Bar, KV, Sparkline, the
 //             WellChart / MirroredWellChart bar charts, PopoverButtonStyle), plus the Layout
@@ -1059,9 +1059,6 @@ enum ChartRole {
     /// An inline trace in a row or dropdown: a fixed height from a `Layout.Meter` token, no
     /// gridlines (there is not enough height for them to be legible).
     case inline(height: CGFloat, axis: ChartAxis = .auto)
-    /// A trace that takes all the space its container gives it, with no gridlines of its own: the
-    /// line half of a bars-and-line pair in a flexible tile or card, sized to match its neighbour.
-    case fill(axis: ChartAxis)
 }
 
 /// Line + area trend chart, for series that change slowly and are read as a level — temperatures,
@@ -1098,7 +1095,6 @@ struct Sparkline: View {
         switch role {
         case .trend:                   return .fraction
         case .inline(_, let axis):     return axis
-        case .fill(let axis):          return axis
         }
     }
 
@@ -1333,9 +1329,6 @@ struct TrendWell: View {
     var axis: ChartAxis = .fraction
     var label: String? = nil
     var value: String? = nil
-    /// Unlabelled only: the line fills the well's whole height instead of a fixed strip, for a
-    /// well that stands beside or under a `WellChart` in a flexible tile or card (Fleet, Linux).
-    var fills = false
     /// Paired with a `WellChart`: draw on its bar grid so the two read on one time axis.
     var onBarGrid = false
 
@@ -1360,8 +1353,6 @@ struct TrendWell: View {
                               onBarGrid: onBarGrid)
                         .frame(maxHeight: .infinity, alignment: .bottom)
                 }
-            } else if fills {
-                Sparkline(values, color: color, role: .fill(axis: axis), onBarGrid: onBarGrid)
             } else {
                 Sparkline(values, color: color, role: .inline(height: Layout.Meter.trendWell, axis: axis),
                           onBarGrid: onBarGrid)
@@ -1425,8 +1416,6 @@ private struct SparkSize: ViewModifier {
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
         case .inline(let height, _):
             content.frame(height: height)
-        case .fill:
-            content.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }
