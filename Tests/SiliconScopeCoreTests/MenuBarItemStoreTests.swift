@@ -1,7 +1,7 @@
 //
 //  File:      MenuBarItemStoreTests.swift
 //  Created:   2026-07-27
-//  Updated:   2026-11-20
+//  Updated:   2026-11-30
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Pins the #27 phase-4a migration off the legacy per-metric `menubar.*` Bools, plus the
 //             1:N pin semantics and the model's validation/repair rules. This is the only part of
@@ -316,6 +316,29 @@ final class MenuBarItemStoreTests: XCTestCase {
         XCTAssertEqual(fixed.mode, .graph)
         XCTAssertEqual(fixed.channels, [.memoryUsed])
         XCTAssertEqual(fixed.id, stored.id)
+    }
+
+    /// A graph draws two series at most. A GPU graph saved with four (GPU, Media, Neural, VRAM)
+    /// keeps its mode and keeps GPU and VRAM, not the first two in declared order.
+    func testGraphOfMoreThanTwoKeepsGPUAndVRAM() {
+        XCTAssertEqual(GlyphMode.graph.arity.upperBound, 2)
+        let stored = MenuBarItemConfig(metric: .gpu, mode: .graph,
+                                       channels: [.gpuUtilisation, .mediaThroughput, .anePower, .gpuMemory])
+        XCTAssertFalse(stored.isValid)
+        let fixed = stored.repaired()
+        XCTAssertEqual(fixed.mode, .graph)
+        XCTAssertEqual(fixed.channels, [.gpuUtilisation, .gpuMemory])
+        XCTAssertEqual(fixed.id, stored.id)
+    }
+
+    /// Switching the GPU's default bars (GPU, Media, Neural) to a graph in Settings keeps GPU and
+    /// adds VRAM; switching a Disk two-line item to a graph pads from what the graph offers.
+    func testFittingToANewMode() {
+        XCTAssertEqual(MetricKind.gpu.fitted(MetricKind.gpu.defaultChannels, to: .graph),
+                       [.gpuUtilisation, .gpuMemory])
+        XCTAssertEqual(MetricKind.disk.fitted([.diskUsed, .diskFree], to: .graph), [.diskRead])
+        XCTAssertEqual(MetricKind.cpu.fitted([.cpuEfficiency], to: .twoLine),
+                       [.cpuEfficiency, .cpuPerformance])
     }
 
     /// Repair keeps identity — a repaired item must not lose its macOS status-item slot.

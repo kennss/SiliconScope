@@ -1,7 +1,7 @@
 //
 //  File:      MenuBarItemConfig.swift
 //  Created:   2026-07-27
-//  Updated:   2026-11-20
+//  Updated:   2026-11-30
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  The menu-bar item model for #27: a user-ordered LIST of item instances, replacing
 //             the static 8-entry Spec array in MetricBarController where each metric was welded
@@ -79,6 +79,45 @@ public enum MetricKind: String, Codable, CaseIterable, Sendable {
         case .sensors:  return [.sensorPrimaryTemp, .sensorSecondaryTemp]
         case .battery:  return [.batteryPercent]
         }
+    }
+
+    /// The channels an item keeps when there are more than `mode` can draw, best first. A GPU
+    /// graph keeps the GPU's load and its memory: at menu-bar height two bands is the most that
+    /// stays readable, and Media and the Neural Engine are flat at 0 most of the time.
+    public func preferredChannels(for mode: GlyphMode) -> [DataChannel] {
+        if mode == .graph, self == .gpu { return [.gpuUtilisation, .gpuMemory] }
+        return defaultChannels
+    }
+
+    /// A channel selection made to fit `mode`: channels the mode does not offer are dropped. More
+    /// than the mode draws means the mode's own preferred set wins (picked or not), then the
+    /// user's other picks: from the GPU's bars (GPU, Media, Neural) a graph gets GPU and VRAM,
+    /// not GPU and Media. The result is in the metric's declared order (so bar colours keep a
+    /// stable sequence). Not padded — see `fitted`.
+    public func trimmed(_ picked: [DataChannel], to mode: GlyphMode) -> [DataChannel] {
+        let allowed = channels(for: mode)
+        let kept = picked.filter(allowed.contains)
+        guard kept.count > mode.arity.upperBound else { return kept }
+        let preferred = preferredChannels(for: mode)
+        let ranked = preferred.filter(allowed.contains) + kept.filter { !preferred.contains($0) }
+        let chosen = Set(ranked.prefix(mode.arity.upperBound))
+        return allowed.filter(chosen.contains)
+    }
+
+    /// `trimmed`, then padded up to the mode's minimum from the preferred channels and then from
+    /// whatever the mode offers. For a style change in Settings, where the user's picks win over
+    /// the defaults.
+    ///
+    /// The padding draws from what the NEW mode allows, not from the metric's defaults alone:
+    /// switching Disk from "Two lines · Used, Free" to a graph drops both — neither has a series —
+    /// and padding from the defaults would repair it back to a chart of nothing.
+    public func fitted(_ picked: [DataChannel], to mode: GlyphMode) -> [DataChannel] {
+        let allowed = channels(for: mode)
+        var fitted = trimmed(picked, to: mode)
+        for candidate in preferredChannels(for: mode) + allowed where fitted.count < mode.arity.lowerBound {
+            if allowed.contains(candidate), !fitted.contains(candidate) { fitted.append(candidate) }
+        }
+        return fitted
     }
 
     /// Channels this metric can draw from **in a given mode**.
@@ -174,8 +213,10 @@ public enum GlyphMode: String, Codable, CaseIterable, Sendable {
     public var arity: ClosedRange<Int> {
         switch self {
         case .bars:      return 1...4
-        // Several series in one glyph: a band each, or a shared baseline for a rate pair.
-        case .graph:     return 1...4
+        // Two series at most: a band each, or a shared baseline for a rate pair. The menu bar is
+        // ~22 pt tall, and four bands (GPU, Media, Neural, VRAM) came out a few pixels each, too
+        // small to read.
+        case .graph:     return 1...2
         case .twoLine:   return 2...2
         case .value:     return 1...1
         case .icon:      return 1...1
@@ -364,14 +405,15 @@ public struct MenuBarItemConfig: Codable, Identifiable, Equatable, Sendable {
     /// Repairs an invalid config instead of dropping the item — a user's menu bar should never
     /// silently lose an entry because a stored mode or channel was retired.
     ///
-    /// The least change that makes it valid: when only some channels stopped being offered for
-    /// this mode, they are dropped and the user's mode is kept (a Memory graph of Used + Free
-    /// becomes a graph of Used, not a reset to the two-line text it started as). Anything else
-    /// falls back to the metric's defaults.
+    /// The least change that makes it valid: when some channels stopped being offered for this
+    /// mode, or there are more than it draws, the channels are trimmed and the user's mode is
+    /// kept (a Memory graph of Used + Free becomes a graph of Used, not a reset to the two-line
+    /// text it started as; a GPU graph of four series keeps GPU and VRAM). Anything else falls
+    /// back to the metric's defaults.
     public func repaired() -> MenuBarItemConfig {
         if isValid { return self }
         if metric.supportedModes.contains(mode) {
-            let kept = channels.filter(metric.channels(for: mode).contains)
+            let kept = metric.trimmed(channels, to: mode)
             if mode.arity.contains(kept.count) {
                 return MenuBarItemConfig(id: id, metric: metric, mode: mode, channels: kept)
             }

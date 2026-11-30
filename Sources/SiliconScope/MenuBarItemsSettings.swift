@@ -1,7 +1,7 @@
 //
 //  File:      MenuBarItemsSettings.swift
 //  Created:   2026-07-27
-//  Updated:   2026-07-27
+//  Updated:   2026-11-30
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  The "Menu bar items" section of Settings (#27, phase 4b): the list of item instances
 //             with add / duplicate / remove, and per-instance configuration of render mode and data
@@ -164,7 +164,7 @@ private struct MenuBarItemRow: View {
                 set: { mode in
                     var edited = item
                     edited.mode = mode
-                    edited.channels = fitted(item.channels, to: mode, of: item.metric)
+                    edited.channels = item.metric.fitted(item.channels, to: mode)
                     model.update(edited)
                 })
     }
@@ -200,20 +200,4 @@ private struct MenuBarItemRow: View {
                 })
     }
 
-    /// Trims or pads a channel selection to fit a newly chosen mode, preferring what the user
-    /// already picked over the metric's defaults.
-    private func fitted(_ channels: [DataChannel], to mode: GlyphMode, of metric: MetricKind) -> [DataChannel] {
-        let allowed = metric.channels(for: mode)
-        var fitted = channels.filter(allowed.contains)
-        if fitted.count > mode.arity.upperBound {
-            fitted = Array(fitted.prefix(mode.arity.upperBound))
-        }
-        // Switching Disk from "Two lines · Used, Free" to a histogram drops both — neither has a
-        // series — so the padding pass must fill from what the NEW mode allows, not from the
-        // metric's defaults, or the item would repair itself back to a chart of nothing.
-        for candidate in metric.defaultChannels + allowed where fitted.count < mode.arity.lowerBound {
-            if allowed.contains(candidate), !fitted.contains(candidate) { fitted.append(candidate) }
-        }
-        return fitted
-    }
 }
