@@ -50,7 +50,7 @@
 
 ![Fleet 總覽：所有機器都在同一個畫面](docs/img/fleet-overview.png)
 
-*四台機器一覽無遺：這台 Mac、一台跑在 **97 %**、**335 W** 的 RTX 3090 主機、一台 Synology NAS 和一台雲端 Droplet。每張圖磚都把 **GPU + VRAM** 和 **CPU + RAM** 畫在同一個座標軸上，Apple Silicon 機器另外加上 **ANE + 記憶體頻寬**。指標名稱的顏色和它的曲線相同，所以不需要圖例。圖磚最下面是這台機器在跑什麼：GPU 主機有 **2 個模型**和 **3 個容器，其中 1 個重啟過**（橘色），Droplet 有 **8 個容器**。這台 Mac 永遠是第一張圖磚。*
+*四台機器一覽無遺，每台都剛加上負載：這台 Mac、一台跑在 **79 %**、**388 W** 的 RTX 3090 主機、一台 **53 %** 的 Synology NAS，和一台跑滿 **100 %** 的雲端 Droplet。每張圖磚用長條圖把 **GPU 和 VRAM**、**CPU 和 RAM** 並排畫出，Apple Silicon 機器另外加上 **ANE 和記憶體頻寬**。指標名稱的顏色和它的長條相同，所以不需要圖例。圖磚最下面是這台機器在跑什麼：GPU 主機已載入 **gemma4:12b**（綠色），有 **4 個容器**；Droplet 有 **9 個容器**。這台 Mac 永遠是第一張圖磚。*
 
 - **遠端 Mac 使用和本機完全相同的儀表板**：E/P 核心、GPU、**ANE**、Media、記憶體頻寬、功耗、風扇。就我所知，目前沒有其他工具能顯示**遠端 Mac 的 Neural Engine**。
 - **Linux/NVIDIA 主機則以 GPU 為主**：使用率、VRAM、功耗與顯示卡上限的對照、溫度，也回答對 Apple Silicon 提出的同樣問題：是不是**卡在頻寬上**，時脈離上限多遠，**是什麼壓住時脈**（功耗上限、過熱降頻）。再往下是它在跑什麼：哪些程序佔用 VRAM（以腳本名稱和容器名稱顯示）、**Ollama** 模型、**ComfyUI** 佇列，以及附上重啟次數的**容器**。它不會硬把 3090 當成有 E 核心。
@@ -62,11 +62,11 @@
 
 ![Linux GPU 主機：顯示卡為什麼這樣跑，上面又跑著什麼](docs/img/fleet-linux.png)
 
-*同一個 App，換一種機器。一張 RTX 3090 跑在 **305 / 390 W**，也看得到它為什麼這樣跑：記憶體頻寬 **43 % 忙碌**，核心時脈 **2130 MHz 中的 1920 MHz**（P2），沒有任何因素壓住時脈。佔用 VRAM 的程序以腳本名稱顯示：`whisper-bench` **5.2 GB**，ComfyUI **0.2 GB**。旁邊是 ComfyUI 佇列、磁碟上的 Ollama 模型和容器，其中一個顯示「Up 3 minutes」的容器其實已經**重啟了 485 次**。沒有 E 核心，也沒有 ANE，因為這台機器本來就沒有。*
+*同一個 App，換一種機器。一張 RTX 3090 跑在 **387 / 390 W**，也看得到它為什麼這樣跑：記憶體頻寬 **73 % 忙碌**，核心時脈 **2130 MHz 中的 1785 MHz**（P2），壓住時脈的是**功耗上限**，因為顯示卡已經頂到 390 W。佔用 VRAM 的程序以名稱顯示：Ollama 的 `llama-server` 佔 **8.9 GB**，跑著已載入的 **gemma4:12b**；`whisper-bench` **5.4 GB**，ComfyUI **0.4 GB**。旁邊是 ComfyUI 佇列、磁碟上的 Ollama 模型和容器。沒有 E 核心，也沒有 ANE，因為這台機器本來就沒有。*
 
 ![透過 Tailscale 連線的無 GPU 雲端伺服器](docs/img/fleet-vps.png)
 
-*一台透過 Tailscale 連線的 2 vCPU 雲端 Droplet。沒有 GPU，所以畫面從它在跑什麼開始：8 個容器，經由唯讀 Docker 代理讀取，agent 從不持有 root 權限。下面是 CPU、記憶體和磁碟。設定方法見 [Fleet 使用手冊](docs/fleet.md#a-cloud-server-vps)（英文）。*
+*一台透過 Tailscale 連線的 2 vCPU 雲端 Droplet，CPU 跑在 **100 %**。沒有 GPU，所以畫面從它在跑什麼開始：9 個容器，經由唯讀 Docker 代理讀取，agent 從不持有 root 權限。下面是 CPU、記憶體和磁碟。設定方法見 [Fleet 使用手冊](docs/fleet.md#a-cloud-server-vps)（英文）。*
 
 每一條連線都經過 **TLS 加密與權杖（token）驗證**。檢視端第一次連線時會釘選 agent 的憑證（TOFU），之後如果 agent 換了金鑰或遭人冒充，檢視端會直接拒絕連線，不會默默信任。
 

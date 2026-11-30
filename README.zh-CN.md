@@ -45,7 +45,7 @@
 
 ![Fleet 总览：所有机器一屏看完](docs/img/fleet-overview.png)
 
-*四台机器一目了然：这台 Mac、一台跑在 **97 %**、**335 W** 的 RTX 3090 主机、一台 Synology NAS 和一台云端 Droplet。每张卡片把 **GPU + VRAM** 和 **CPU + RAM** 画在同一坐标轴上，Apple Silicon 机器还会加上 **ANE + 内存带宽**。指标名的颜色和对应曲线一致，所以不需要图例。卡片最下面是这台机器在跑什么：GPU 主机有 **2 个模型**和 **3 个容器，其中 1 个重启过**（橙色），Droplet 有 **8 个容器**。这台 Mac 永远是第一张卡片。*
+*四台机器一目了然，每台都刚加上负载：这台 Mac、一台跑在 **79 %**、**388 W** 的 RTX 3090 主机、一台 **53 %** 的 Synology NAS，和一台跑满 **100 %** 的云端 Droplet。每张卡片用柱状图把 **GPU 和 VRAM**、**CPU 和 RAM** 并排画出，Apple Silicon 机器还会加上 **ANE 和内存带宽**。指标名的颜色和对应柱子一致，所以不需要图例。卡片最下面是这台机器在跑什么：GPU 主机已加载 **gemma4:12b**（绿色），有 **4 个容器**；Droplet 有 **9 个容器**。这台 Mac 永远是第一张卡片。*
 
 - **远程 Mac 的显示和本机仪表盘完全相同**：E/P 核、GPU、**ANE**、Media、内存带宽、功耗、风扇。据我所知，目前还没有别的工具能显示**远程 Mac 的 Neural Engine**。
 - **Linux/NVIDIA 主机则以 GPU 为主**：利用率、显存、功耗（对照显卡功耗上限）、温度，还回答对 Apple Silicon 提出的同样问题：是不是**卡在带宽上**，频率离上限多远，**是什么压着频率**（功耗上限、过热降频）。再往下是它在跑什么：哪些进程占着显存（按脚本名和容器名显示）、**Ollama** 模型、**ComfyUI** 队列，以及带重启次数的**容器**。它不会硬给 3090 编出 E 核来。
@@ -57,11 +57,11 @@
 
 ![Linux GPU 主机：显卡为什么这样跑，上面又跑着什么](docs/img/fleet-linux.png)
 
-*同一个 App，换一类机器。一块 RTX 3090 跑在 **305 / 390 W**，也看得到它为什么这样跑：显存带宽 **43 % 繁忙**，核心频率 **2130 MHz 中的 1920 MHz**（P2），没有任何因素压着频率。占用显存的进程按脚本名显示：`whisper-bench` **5.2 GB**，ComfyUI **0.2 GB**。旁边是 ComfyUI 队列、磁盘上的 Ollama 模型和容器，其中一个显示 “Up 3 minutes” 的容器其实已经**重启了 485 次**。没有 E 核，也没有 ANE，因为这台机器本来就没有。*
+*同一个 App，换一类机器。一块 RTX 3090 跑在 **387 / 390 W**，也看得到它为什么这样跑：显存带宽 **73 % 繁忙**，核心频率 **2130 MHz 中的 1785 MHz**（P2），压着频率的是**功耗上限**，因为显卡已经顶到 390 W。占用显存的进程按名字显示：Ollama 的 `llama-server` 占 **8.9 GB**，跑着已加载的 **gemma4:12b**；`whisper-bench` **5.4 GB**，ComfyUI **0.4 GB**。旁边是 ComfyUI 队列、磁盘上的 Ollama 模型和容器。没有 E 核，也没有 ANE，因为这台机器本来就没有。*
 
 ![通过 Tailscale 连接的无 GPU 云服务器](docs/img/fleet-vps.png)
 
-*一台通过 Tailscale 连接的 2 vCPU 云端 Droplet。没有 GPU，所以页面从它在跑什么开始：8 个容器，经由只读 Docker 代理读取，agent 从不持有 root 权限。下面是 CPU、内存和磁盘。配置方法见 [Fleet 使用手册](docs/fleet.md#a-cloud-server-vps)（英文）。*
+*一台通过 Tailscale 连接的 2 vCPU 云端 Droplet，CPU 跑在 **100 %**。没有 GPU，所以页面从它在跑什么开始：9 个容器，经由只读 Docker 代理读取，agent 从不持有 root 权限。下面是 CPU、内存和磁盘。配置方法见 [Fleet 使用手册](docs/fleet.md#a-cloud-server-vps)（英文）。*
 
 所有连接都经过 **TLS 加密和令牌认证**。查看端在首次连接时会固定 agent 的证书（TOFU），之后如果 agent 换了密钥或遭人冒充，连接会直接被拒绝，不会悄悄放行。
 

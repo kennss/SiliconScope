@@ -59,12 +59,13 @@ musst du nicht eintragen.
 
 ![Die Fleet-Übersicht — alle Rechner auf einem Bildschirm](docs/img/fleet-overview.png)
 
-*Vier Rechner auf einen Blick: dieser Mac, ein Rechner mit RTX 3090 bei **97 %** und **335 W**, ein
-Synology-NAS und ein Cloud-Droplet. Jede Kachel zeigt **GPU + VRAM** und **CPU + RAM** auf jeweils
-einer gemeinsamen Achse, auf Apple Silicon zusätzlich **ANE + Speicherbandbreite**. Jedes
-Metrik-Kürzel ist in der Farbe seiner Linie eingefärbt, eine Legende ist daher überflüssig. Unten
-steht, was auf dem Rechner läuft: auf der GPU-Kiste **2 Modelle** und **3 Container, davon 1 neu
-gestartet** (orange), auf dem Droplet **8 Container**. Dieser Mac ist immer die erste Kachel.*
+*Vier Rechner auf einen Blick, jeder gerade unter Last gesetzt: dieser Mac, ein Rechner mit RTX 3090
+bei **79 %** und **388 W**, ein Synology-NAS bei **53 %** und ein Cloud-Droplet, das bei **100 %**
+anschlägt. Jede Kachel zeigt **GPU neben VRAM** und **CPU neben RAM** als Balken, auf Apple Silicon
+zusätzlich **ANE neben Speicherbandbreite**. Jedes Metrik-Kürzel ist in der Farbe seiner Balken
+eingefärbt, eine Legende ist daher überflüssig. Unten steht, was auf dem Rechner läuft: auf der
+GPU-Kiste das geladene **gemma4:12b** (grün) und **4 Container**, auf dem Droplet **9 Container**.
+Dieser Mac ist immer die erste Kachel.*
 
 - **Ein entfernter Mac erscheint in genau demselben Dashboard wie der lokale**: E-/P-Kerne, GPU,
   **ANE**, Media, Speicherbandbreite, Leistungsaufnahme, Lüfter. Meines Wissens zeigt kein anderes
@@ -88,19 +89,19 @@ Karten, die ein Agent über das Netzwerk nicht füllen kann, fallen weg; vorget�
 
 ![Eine Linux-GPU-Kiste: warum die Karte so läuft, wie sie läuft, und was darauf läuft](docs/img/fleet-linux.png)
 
-*Dieselbe App, eine andere Rechnerklasse: eine RTX 3090 bei **305 / 390 W**, und warum sie so läuft:
-Speicherbandbreite zu **43 % ausgelastet**, Kerntakt **1920 von 2130 MHz** in P2, nichts bremst den
-Takt. Wer den VRAM belegt, steht mit Skriptnamen da – `whisper-bench` **5,2 GB**, ComfyUI **0,2 GB** –,
-daneben die ComfyUI-Warteschlange, die Ollama-Modelle auf der Platte und die Container. Einer davon
-zeigt „Up 3 minutes“ und wurde in Wahrheit **485-mal neu gestartet**. E-Kerne und ANE fehlen, weil
-dieser Rechner beides nicht hat.*
+*Dieselbe App, eine andere Rechnerklasse: eine RTX 3090 bei **387 / 390 W**, und warum sie so läuft:
+Speicherbandbreite zu **73 % ausgelastet**, Kerntakt **1785 von 2130 MHz** in P2, gebremst vom
+**Power-Limit**, denn die Karte steht an ihrer 390-W-Grenze. Wer den VRAM belegt, steht mit Namen da
+– Ollamas `llama-server` mit **8,9 GB** für das geladene **gemma4:12b**, `whisper-bench` **5,4 GB**,
+ComfyUI **0,4 GB** –, daneben die ComfyUI-Warteschlange, die Ollama-Modelle auf der Platte und die
+Container. E-Kerne und ANE fehlen, weil dieser Rechner beides nicht hat.*
 
 ![Ein Cloud-Server ohne GPU, über Tailscale erreicht](docs/img/fleet-vps.png)
 
-*Ein Cloud-Droplet mit 2 vCPUs, über Tailscale erreicht. Ohne GPU beginnt die Seite mit dem, was
-darauf läuft: acht Container, gelesen über einen schreibgeschützten Docker-Proxy, damit der Agent nie
-root-Rechte hat. Darunter CPU, Speicher und Platten. Wie man das einrichtet, steht im
-[Fleet-Handbuch](docs/fleet.md#a-cloud-server-vps) (Englisch).*
+*Ein Cloud-Droplet mit 2 vCPUs bei **100 %** CPU, über Tailscale erreicht. Ohne GPU beginnt die
+Seite mit dem, was darauf läuft: neun Container, gelesen über einen schreibgeschützten Docker-Proxy,
+damit der Agent nie root-Rechte hat. Darunter CPU, Speicher und Platten. Wie man das einrichtet,
+steht im [Fleet-Handbuch](docs/fleet.md#a-cloud-server-vps) (Englisch).*
 
 Jede Verbindung ist **TLS-verschlüsselt und per Token authentifiziert**. Beim ersten
 Verbindungsaufbau pinnt der Viewer das Zertifikat des Agents (TOFU). Ein Agent mit neuem Schlüssel
