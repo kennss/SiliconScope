@@ -1,5 +1,27 @@
 # Changelog
 
+## v4.9.3 — 2026-11-30
+
+**📊 Fleet and the Linux server view are all bars.** v4.9.0 moved the dashboard, the
+dropdowns and the popover to bars, one per sample; Fleet and a Linux server's page still
+overlaid two lines. Each Fleet tile is now rows of two bar charts side by side, GPU | VRAM,
+CPU | RAM and on a Mac Neural Engine | memory bandwidth. On a Linux server's page the GPU /
+VRAM and CPU / RAM cards stack two bar charts of equal height, and the two cards are the
+same height. Memory in use is bars there too, so a sample's two readings sit in the same
+column. In the Inspector, CPU, IPC and power are bars with their peak printed; memory stays
+a line.
+
+**A menu-bar graph draws two series at most.** At menu-bar height, a GPU graph of GPU,
+Media, Neural Engine and VRAM came out a few pixels per band. A graph now takes one or two
+series. A GPU graph saved with more keeps GPU and VRAM, and switching the GPU item to a
+graph picks those two.
+
+**Unmeasured is no longer drawn as 0.** This Mac's Fleet tile started its RAM chart at 0 on
+every launch, from the first tick, before memory was read. The Inspector drew its first
+sample, and IPC with no cycles counted, as 0. Both are gaps now.
+
+Agents unchanged: Mac **1.4.4**, Linux **1.5.3**.
+
 ## v4.9.2 — 2026-11-23
 
 **M5 Ultra: memory bandwidth read about 1 % of the real traffic.** On the M5 Ultra the
