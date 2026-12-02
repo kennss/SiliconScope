@@ -1,7 +1,7 @@
 //
 //  File:      FleetReadoutTests.swift
 //  Created:   2026-10-18
-//  Updated:   2026-10-18
+//  Updated:   2026-12-03
 //  Developer: SiliconScope contributors
 //  Overview:  Locks in the wording rules for a remote GPU's watts and temperature: unknown values
 //             are absent, a live 0 W is a reading, averaged watts are marked, Linux passes through.
@@ -30,15 +30,28 @@ final class FleetReadoutTests: XCTestCase {
     }
 
     func testMacGPUOwnClockOverridesPendingRails() {
-        XCTAssertEqual(FleetReadout.gpuWatts(gpu(watts: 0.3, temp: 40), apple: apple(window: 0, gpuWindow: 2)), "0W")
+        XCTAssertEqual(FleetReadout.gpuWatts(gpu(watts: 0.3, temp: 40), apple: apple(window: 0, gpuWindow: 2)), "0.3W")
     }
 
     func testMacLiveZeroWattsIsAReading() {
-        XCTAssertEqual(FleetReadout.gpuWatts(gpu(watts: 0, temp: 40), apple: apple(window: nil)), "0W")
+        XCTAssertEqual(FleetReadout.gpuWatts(gpu(watts: 0, temp: 40), apple: apple(window: nil)), "0.0W")
+    }
+
+    /// A GPU busy at its lowest clock draws under 1 W (0.5 W at 65–78 % on an M1 Max); whole-watt
+    /// truncation printed it as "0W" beside a busy GPU.
+    func testSubWattGPUIsNotZero() {
+        XCTAssertEqual(FleetReadout.gpuWatts(gpu(watts: 0.5, temp: 40), apple: apple(window: nil)), "0.5W")
+    }
+
+    func testWattsPrecision() {
+        XCTAssertEqual(FleetReadout.watts(0.04), "0.0")
+        XCTAssertEqual(FleetReadout.watts(9.94), "9.9")
+        XCTAssertEqual(FleetReadout.watts(9.96), "10")     // never "10.0"
+        XCTAssertEqual(FleetReadout.watts(387.6), "388")   // rounded, not truncated
     }
 
     func testMacAveragedWattsAreMarked() {
-        XCTAssertEqual(FleetReadout.gpuWatts(gpu(watts: 5, temp: 40), apple: apple(window: 1800)), "~5W")
+        XCTAssertEqual(FleetReadout.gpuWatts(gpu(watts: 5, temp: 40), apple: apple(window: 1800)), "~5.0W")
     }
 
     func testMacZeroTemperatureIsAbsent() {
@@ -47,7 +60,7 @@ final class FleetReadoutTests: XCTestCase {
     }
 
     func testLinuxZerosPassThrough() {
-        XCTAssertEqual(FleetReadout.gpuWatts(gpu(watts: 0, temp: 0), apple: nil), "0W")
+        XCTAssertEqual(FleetReadout.gpuWatts(gpu(watts: 0, temp: 0), apple: nil), "0.0W")
         XCTAssertEqual(FleetReadout.gpuTemperature(gpu(watts: 0, temp: 0), apple: nil), "0°C")
     }
 }

@@ -1,7 +1,7 @@
 //
 //  File:      LinuxServerView.swift
 //  Created:   2026-07-22
-//  Updated:   2026-11-30
+//  Updated:   2026-12-03
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Detail dashboard for a remote LINUX / NVIDIA server — GPU-centric, distinct from the
 //             Mac layout. The header carries the machine's identity (OS, agent, cores, RAM, GPU,
@@ -214,7 +214,8 @@ struct LinuxServerView: View {
 
     private func gpuCaption(_ g: FleetGPU?) -> Text {
         guard let g else { return Text("no GPU").foregroundStyle(.secondary) }
-        let power = g.powerLimitW > 0 ? "\(Int(g.powerDrawW)) / \(Int(g.powerLimitW)) W" : "\(Int(g.powerDrawW)) W"
+        let draw = FleetReadout.watts(g.powerDrawW)
+        let power = g.powerLimitW > 0 ? "\(draw) / \(FleetReadout.watts(g.powerLimitW)) W" : "\(draw) W"
         return tag("GPU", MetricPalette.gpuC)
             + dim(" \(Int(g.utilizationPercent))% · \(power) · \(Int(g.temperatureC))°C\n")
             + tag("VRAM", MetricPalette.gpuMemC)
