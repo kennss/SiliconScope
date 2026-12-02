@@ -416,17 +416,24 @@ struct LinuxServerView: View {
         VStack(alignment: .leading, spacing: Space.hair) {
             Text("Ollama").font(Theme.font(.caption)).foregroundStyle(.secondary)
             let loadedNames = Set(o.loaded.map(\.name))
+            // Loaded is said in green — the dot and the name — as on the Fleet tile. A "loaded" word
+            // beside the name took the width the name needed: in the third of a row this card gets,
+            // "gemma4:12b" broke into "gemma4:1" / "2b". The name keeps one line; if a name is too
+            // long even so, its middle gives way, never the tag or the size.
             ForEach(o.models, id: \.name) { model in
+                let loaded = loadedNames.contains(model.name)
                 HStack {
-                    Circle().fill(loadedNames.contains(model.name) ? Color.green : Color.secondary.opacity(0.4))
+                    Circle().fill(loaded ? Color.green : Color.secondary.opacity(0.4))
                         .frame(width: Layout.Dot.linux, height: Layout.Dot.linux)
                     Text(model.name).font(.system(.caption, design: .monospaced))
-                    if loadedNames.contains(model.name) {
-                        Text("loaded").font(Theme.font(.caption)).foregroundStyle(.green)
-                    }
-                    Spacer()
+                        .foregroundStyle(loaded ? Color.green : Color.primary)
+                        .lineLimit(1).truncationMode(.middle)
+                    Spacer(minLength: Space.row)
                     Text(gb(model.sizeBytes)).font(.system(.caption2, design: .monospaced)).foregroundStyle(.secondary)
+                        .fixedSize()
                 }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("\(model.name), \(gb(model.sizeBytes))" + (loaded ? ", loaded" : ""))
             }
         }
     }

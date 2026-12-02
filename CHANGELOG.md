@@ -7,6 +7,11 @@ watts, cut off rather than rounded. An M1 Max's GPU at 65–78 % on its lowest c
 0.5 W, so its tile read "GPU 46 % · 0W". Below 10 W the figure now has one decimal ("0.5W"),
 and above it is rounded. A Linux server's page writes its GPU watts the same way.
 
+**A loaded Ollama model's name stays on one line.** On a Linux server's page, the AI Runtime
+card put a "loaded" tag beside a loaded model, and in a card a third of the row wide the name
+broke in two ("gemma4:1" / "2b"). A loaded model is now its name and dot in green, as on its
+Fleet tile, and the name keeps one line.
+
 ## v4.9.3 — 2026-11-30
 
 **📊 Fleet and the Linux server view are all bars.** v4.9.0 moved the dashboard, the
