@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## v4.9.4 — 2026-12-05
 
-**The Sensors card draws its temperatures as bars.** Each sensor group's temperature was a thin
+**🌡️ The Sensors card draws its temperatures as bars.** Each sensor group's temperature was a thin
 line under its row, and the card stood half empty beside the Processes table. Each group now has
 a bar chart, one bar per sample like every other chart on the dashboard, and the four charts share
 the card's height. Opening a group to see its sensors still works; if the list no longer fits,
@@ -17,6 +17,8 @@ and above it is rounded. A Linux server's page writes its GPU watts the same way
 card put a "loaded" tag beside a loaded model, and in a card a third of the row wide the name
 broke in two ("gemma4:1" / "2b"). A loaded model is now its name and dot in green, as on its
 Fleet tile, and the name keeps one line.
+
+Agents unchanged: Mac **1.4.4**, Linux **1.5.3**.
 
 ## v4.9.3 — 2026-11-30
 
