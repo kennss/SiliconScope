@@ -511,6 +511,11 @@ Five items, corrected against the source. All are hierarchy problems; none needs
      height. A short line well beside or under tall bars read as an afterthought, and two bar
      wells on one grid show each sample's two readings alike. The local Memory card keeps its
      line.
+   - **The Sensors card is bars (2026-12-05).** Each group's temperature is a bar well under its
+     row, on the fixed 0…`hotCelsius` axis, and the wells share the card's height, so the card is
+     as full as the Processes card beside it. As thin lines it read as half empty. An opened group
+     that no longer fits switches the card to scrolling, at the wells' least height. The Memory
+     card's memory-in-use line is now the only `TrendWell`.
    - Still rejected: ring/donut gauges and the light theme (§2). The bars are the btop form in
      the existing palette, not iStat's look.
 

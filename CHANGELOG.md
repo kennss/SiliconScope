@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**The Sensors card draws its temperatures as bars.** Each sensor group's temperature was a thin
+line under its row, and the card stood half empty beside the Processes table. Each group now has
+a bar chart, one bar per sample like every other chart on the dashboard, and the four charts share
+the card's height. Opening a group to see its sensors still works; if the list no longer fits,
+the card scrolls.
+
 **A busy Apple GPU no longer reads 0 W in Fleet.** A Fleet tile printed GPU watts as whole
 watts, cut off rather than rounded. An M1 Max's GPU at 65–78 % on its lowest clock draws
 0.5 W, so its tile read "GPU 46 % · 0W". Below 10 W the figure now has one decimal ("0.5W"),

@@ -1,7 +1,7 @@
 //
 //  File:      DashboardView.swift
 //  Created:   2026-06-08
-//  Updated:   2026-11-23
+//  Updated:   2026-12-05
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Full-window dashboard. Header (chip, cores, SoC power, battery), then
 //             CPU + GPU side by side, combined Memory|Bandwidth and Network|Disk cards
@@ -1288,12 +1288,15 @@ private struct SubLabel: View {
 private struct SensorsCard: View {
     let temperature: TemperatureSample
     let thermal: ThermalSample
-    /// One temperature series per sensor group, °C, drawn under that group's own row. One line PER
-    /// GROUP, not one for the CPU — the card lists three or four groups — and each in its own well:
-    /// overlaid on one chart, the groups' lines sat a few degrees apart and their fills muddied
-    /// into each other.
+    /// One temperature series per sensor group, °C, drawn as bars under that group's own row. One
+    /// chart PER GROUP, not one for the CPU — the card lists three or four groups — and each in its
+    /// own well: overlaid on one chart, the groups' lines sat a few degrees apart and their fills
+    /// muddied into each other.
     let groupHistory: [SensorCategory: [Double]]
     @AppStorage("temperatureFahrenheit") private var fahrenheit = false
+    /// Opened groups. Held here, not in each row: the rows are built twice below (fitting and
+    /// scrolling), and a row's own @State would be two states, one per copy.
+    @State private var expanded: Set<SensorCategory> = []
     // Menu-bar pin: derived from the item store, not a stored Bool (#27, §4.4).
     @ObservedObject private var menuBarItems = MenuBarItemsModel.shared
 
@@ -1335,16 +1338,32 @@ private struct SensorsCard: View {
                         .font(Theme.font(.body)).foregroundStyle(Theme.dim)
                     Spacer(minLength: 0)
                 } else {
-                    ScrollView {
-                        VStack(spacing: Space.hair) {
-                            ForEach(temperature.groups) { group in
-                                SensorGroupRow(group: group, fahrenheit: fahrenheit,
-                                               history: groupHistory[group.category] ?? [])
-                            }
-                        }
+                    // While the rows fit, they share the card's height and each group's well grows
+                    // into its share, so the card is as full as the Processes card beside it. A
+                    // group opened past the card's height switches to scrolling, where every well
+                    // takes its least height. Where the row has no fixed height (the narrow layout)
+                    // the first branch is taken at its least height too.
+                    ViewThatFits(in: .vertical) {
+                        groupRows
+                        ScrollView { groupRows }
                     }
-                    .frame(maxHeight: .infinity)
+                    .frame(maxHeight: .infinity, alignment: .top)
                 }
+            }
+        }
+    }
+
+    private var groupRows: some View {
+        VStack(spacing: Space.tight) {
+            ForEach(temperature.groups) { group in
+                SensorGroupRow(group: group, fahrenheit: fahrenheit,
+                               history: groupHistory[group.category] ?? [],
+                               expanded: Binding(
+                                   get: { expanded.contains(group.category) },
+                                   set: { open in
+                                       if open { expanded.insert(group.category) }
+                                       else { expanded.remove(group.category) }
+                                   }))
             }
         }
     }
@@ -1355,7 +1374,7 @@ private struct SensorGroupRow: View {
     let fahrenheit: Bool
     /// This group's maxima over time, °C.
     let history: [Double]
-    @State private var expanded = false
+    @Binding var expanded: Bool
 
     var body: some View {
         // Expansion is hand-built rather than a DisclosureGroup so the trend stays directly under
@@ -1386,14 +1405,17 @@ private struct SensorGroupRow: View {
             .accessibilityValue(expanded ? "Expanded" : "Collapsed")
             .accessibilityHint("Show or hide this group's sensors")
 
-            // Normalised against `Theme.hotCelsius`, the same scale for every group, so a higher
-            // line is a hotter group and the height reads as thermal headroom. Auto-scaling would
-            // stretch a flat 45 °C line to fill the well and make an idle machine look troubled.
-            if history.count > 1 {
-                TrendWell(values: history.map { $0.scaledToCeiling(Theme.hotCelsius) },
-                          color: group.category.color)
-                    .padding(.top, Space.hair)
-            }
+            // Bars, one per sample, as every other chart on the dashboard: in a well grown to fill
+            // the card, a thin line read as an afterthought beside the Processes table.
+            // Normalised against `Theme.hotCelsius`, the same scale for every group, so a taller
+            // bar is a hotter group and the height reads as thermal headroom. Auto-scaling would
+            // stretch a flat 45 °C to fill the well and make an idle machine look troubled.
+            // Drawn from the first sample (a bar needs one, a line needed two), so the wells hold
+            // their place while the history fills.
+            WellChart(values: history.map { $0.scaledToCeiling(Theme.hotCelsius) },
+                      color: group.category.color)
+                .frame(minHeight: Layout.Meter.trendWell, maxHeight: .infinity)
+                .padding(.top, Space.hair)
 
             if expanded {
                 let columns = [GridItem(.adaptive(minimum: 150), spacing: Space.section)]

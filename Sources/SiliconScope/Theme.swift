@@ -1,7 +1,7 @@
 //
 //  File:      Theme.swift
 //  Created:   2026-06-08
-//  Updated:   2026-11-30
+//  Updated:   2026-12-05
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Shared visual language and reusable UI atoms (Card, Bar, KV, Sparkline, the
 //             WellChart / MirroredWellChart bar charts, PopoverButtonStyle), plus the Layout
@@ -619,7 +619,8 @@ enum Layout {
         /// A labelled well sharing a card column with other rows (the Bandwidth bars and the
         /// memory trend, stacked as a pair): the label strip plus a plot about 18 pt tall.
         static var wellCompact: CGFloat { UIScale.scaled(34) }
-        /// A `TrendWell`'s line: under its row in the Sensors card, under its strip elsewhere.
+        /// A `TrendWell`'s line under its strip, and the least height of a Sensors group's bar well
+        /// (the narrow layout, or a card scrolling past an opened group).
         static var trendWell: CGFloat { UIScale.scaled(14) }
         /// A labelled well chart in a dropdown: the label strip plus a plot about 32 pt tall —
         /// taller than a card's, because in a popover the chart is the panel's main content.
@@ -1319,43 +1320,36 @@ struct WellChart: View {
     }
 }
 
-/// A slow level's line in its own well. Lines, not bars: a temperature or the memory in use is read
-/// as a level and a trend, and moves too little tick to tick for one-sample bars to say more than
-/// the line does. Without a label it is a bare strip, for a row that names it above (a sensor
-/// group); with one it carries the same label strip as `WellChart`, so the two stack as a pair.
+/// A slow level's line in its own well, under the same label strip as `WellChart` so the two stack
+/// as a pair: the Memory card's memory in use, which is read as a level and a trend and moves too
+/// little tick to tick for one-sample bars to say more than the line does. (The Sensors card's
+/// temperatures were the other user; they are bars since 2026-12-05, in wells grown to fill the card.)
 struct TrendWell: View {
     let values: [Double]
     let color: Color
     var axis: ChartAxis = .fraction
-    var label: String? = nil
+    let label: String
     var value: String? = nil
     /// Paired with a `WellChart`: draw on its bar grid so the two read on one time axis.
     var onBarGrid = false
 
     var body: some View {
         ChartWell(guides: false) {
-            if label != nil || value != nil {
-                VStack(spacing: 0) {
-                    HStack(spacing: Space.tight) {
-                        if let label {
-                            Text(label).font(Theme.font(.caption, .strong)).foregroundStyle(color)
-                        }
-                        Spacer(minLength: 0)
-                        if let value {
-                            Text(value).font(Theme.font(.detail)).foregroundStyle(Theme.text)
-                        }
+            VStack(spacing: 0) {
+                HStack(spacing: Space.tight) {
+                    Text(label).font(Theme.font(.caption, .strong)).foregroundStyle(color)
+                    Spacer(minLength: 0)
+                    if let value {
+                        Text(value).font(Theme.font(.detail)).foregroundStyle(Theme.text)
                     }
-                    .lineLimit(1)
-                    .padding(.horizontal, Space.tight)
-                    .padding(.top, Space.hair)
-                    // Pinned to the well's floor under the strip.
-                    Sparkline(values, color: color, role: .inline(height: Layout.Meter.trendWell, axis: axis),
-                              onBarGrid: onBarGrid)
-                        .frame(maxHeight: .infinity, alignment: .bottom)
                 }
-            } else {
+                .lineLimit(1)
+                .padding(.horizontal, Space.tight)
+                .padding(.top, Space.hair)
+                // Pinned to the well's floor under the strip.
                 Sparkline(values, color: color, role: .inline(height: Layout.Meter.trendWell, axis: axis),
                           onBarGrid: onBarGrid)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
             }
         }
     }
