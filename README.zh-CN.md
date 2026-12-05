@@ -17,7 +17,7 @@
 
 ![SiliconScope 仪表盘](docs/img/dashboard.png)
 
-*一台 M1 Max，系统为 macOS 27，正在跑真实的端侧 AI 任务：[Spectalo](https://spectalo.calidalab.ai/) 在运行它的 Core ML 模型。负载分类器给出的判断是 **ANE (CoreML)**，Neural Engine **100 % 活跃，数据吞吐 16 GB/s**。这个数值来自实测的簇驻留率，所以即使在 macOS 27 上也是实时的（在这个系统上，这颗芯片的能耗计数器大约半小时才更新一次）。GPU 占用 100 %，功耗 36 W；内存带宽 306 GB/s，而芯片上限是 400 GB/s（**带宽受限**）；顶栏的 **system 105 W** 是整台 Mac 的功耗。只有需要留意的地方才会上色，比如这里 CPU 和 GPU 温度超过 90 °C，显示为红色，其余一律用中性色。底部那一条就是 **Replay**（3.0 新增）：所有指标都有记录，可以像录像机一样拖动进度，回看整段过程。*
+*一台 M1 Max，系统为 macOS 27，所有引擎同时在工作：[SpectaLing](https://spectaling.calidalab.ai/) 在运行它的 Core ML 模型，同时 HandBrake 在编码视频。负载分类器给出的判断是 **ANE (CoreML)**，Neural Engine **100 % 活跃，数据吞吐 23 GB/s**。这个数值来自实测的簇驻留率，所以即使在 macOS 27 上也是实时的（在这个系统上，这颗芯片的能耗计数器大约半小时才更新一次）。HandBrake 的硬件编码器显示为 **Media Engine 10.6 GB/s**，带宽面板把 54 GB/s 的内存流量按引擎（CPU、GPU、Media、ANE）拆分显示；顶栏的 **system 49.8 W** 是整台 Mac 的功耗。每个引擎都有自己的颜色，ANE 是紫色，Media 是橙色，空闲的部分一律用中性色。底部那一条就是 **Replay**（3.0 新增）：所有指标都有记录，可以像录像机一样拖动进度，回看整段过程。*
 
 ### 菜单栏：iStat 风格，每项指标单独成项
 

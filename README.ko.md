@@ -25,7 +25,7 @@
 
 ![SiliconScope 대시보드](docs/img/dashboard.png)
 
-*macOS 27이 설치된 M1 Max에서 [Spectalo](https://spectalo.calidalab.ai/)가 Core ML 모델을 돌리고 있는 화면입니다. 워크로드 분류기는 **ANE (CoreML)**로 판정했고, Neural Engine은 **100 % 활성 상태로 16 GB/s**를 주고받고 있습니다. 이 값은 클러스터 residency를 직접 잰 것이라, 이 칩의 에너지 카운터가 30분에 한 번 정도만 갱신되는 macOS 27에서도 실시간으로 움직입니다. GPU는 100 %에 36 W, 메모리 대역폭은 칩 한계 400 GB/s 중 306 GB/s를 쓰고 있어 **대역폭 병목**으로 표시됩니다. 헤더의 **system 105 W**는 Mac 전체가 쓰는 전력입니다. 색은 눈여겨볼 곳에만 씁니다. 이 화면에서는 90 °C를 넘은 CPU·GPU 온도만 빨간색이고 나머지는 무채색입니다. 맨 아래 막대는 **Replay**(3.0에서 추가)입니다. 모든 지표가 기록되니, 지나간 순간도 DVR처럼 되감아 볼 수 있습니다.*
+*macOS 27이 설치된 M1 Max에서 모든 엔진이 한꺼번에 일하는 화면입니다. [SpectaLing](https://spectaling.calidalab.ai/)이 Core ML 모델을 돌리는 동안 HandBrake가 영상을 인코딩하고 있습니다. 워크로드 분류기는 **ANE (CoreML)**로 판정했고, Neural Engine은 **100 % 활성 상태로 23 GB/s**를 주고받고 있습니다. 이 값은 클러스터 residency를 직접 잰 것이라, 이 칩의 에너지 카운터가 30분에 한 번 정도만 갱신되는 macOS 27에서도 실시간으로 움직입니다. HandBrake의 하드웨어 인코더는 **Media Engine 10.6 GB/s**로 잡히고, 대역폭 패널은 전체 54 GB/s의 메모리 트래픽을 엔진별(CPU·GPU·Media·ANE)로 나눠 보여 줍니다. 헤더의 **system 49.8 W**는 Mac 전체가 쓰는 전력입니다. 엔진마다 고유한 색이 있어 ANE는 보라, Media는 주황으로 표시되고, 쉬고 있는 곳은 무채색으로 남습니다. 맨 아래 막대는 **Replay**(3.0에서 추가)입니다. 모든 지표가 기록되니, 지나간 순간도 DVR처럼 되감아 볼 수 있습니다.*
 
 ### 메뉴바 — iStat처럼, 지표마다 하나씩
 
