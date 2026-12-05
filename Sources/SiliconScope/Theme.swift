@@ -14,11 +14,10 @@
 //             Layout holds every fixed dimension, named by role; see docs/design-system.md.
 //             Layout.Row's fixed-vs-minHeight comments are load-bearing (#23/#25/#16), and
 //             Layout.hairline must never be scaled.
-//             Charts: bars (one per sample) for series that move tick to tick, Sparkline's line
-//             for slow levels and overlays. Line charts take MetricsEngine.History.lineWindow
-//             samples; bar charts as many of History.capacity as fit at a fixed pitch. A line
-//             paired with bars (`onBarGrid`) is drawn on their grid instead, so the pair shares
-//             one time axis.
+//             Charts: bars (one per sample) in every card, dropdown and Fleet view; Sparkline's
+//             line only where bars cannot go — overlays, and the Inspector's memory. Line charts
+//             take MetricsEngine.History.lineWindow samples; bar charts as many of
+//             History.capacity as fit at a fixed pitch.
 //
 import SwiftUI
 import SiliconScopeCore
@@ -619,9 +618,9 @@ enum Layout {
         /// A labelled well sharing a card column with other rows (the Bandwidth bars and the
         /// memory trend, stacked as a pair): the label strip plus a plot about 18 pt tall.
         static var wellCompact: CGFloat { UIScale.scaled(34) }
-        /// A `TrendWell`'s line under its strip, and the least height of a Sensors group's bar well
-        /// (the narrow layout, or a card scrolling past an opened group).
-        static var trendWell: CGFloat { UIScale.scaled(14) }
+        /// The least height of a Sensors group's bar well: the narrow layout, or a card
+        /// scrolling past an opened group.
+        static var wellLeast: CGFloat { UIScale.scaled(14) }
         /// A labelled well chart in a dropdown: the label strip plus a plot about 32 pt tall —
         /// taller than a card's, because in a popover the chart is the panel's main content.
         static var wellDropdown: CGFloat { UIScale.scaled(46) }
@@ -1062,34 +1061,24 @@ enum ChartRole {
     case inline(height: CGFloat, axis: ChartAxis = .auto)
 }
 
-/// Line + area trend chart, for series that change slowly and are read as a level — temperatures,
-/// memory in use — and for overlaid series, which bars could not show without hiding each other.
-/// A series that moves tick to tick (utilisation, rates) is drawn as bars in a `WellChart` or
-/// `MirroredWellChart` instead: one bar per sample, nothing drawn between ticks that was not read
-/// (docs/design-system.md §5.3).
+/// Line + area trend chart, kept only where bars cannot go: overlaid series, which bars could not
+/// show without hiding each other, and the Inspector's memory. Every card, dropdown and Fleet chart
+/// is bars in a `WellChart` or `MirroredWellChart`: one bar per sample, nothing drawn between ticks
+/// that was not read (docs/design-system.md §5.3).
 struct Sparkline: View {
     let traces: [Trace]
     let role: ChartRole
-    /// Draw each sample at the centre of the bar it would be in a `WellChart` of the same width,
-    /// newest at the right edge, as many as those bars show. For a line that sits beside or under
-    /// a bar chart: both then read on one time axis, where a stretched line spans a different
-    /// stretch of time than the bars next to it.
-    let onBarGrid: Bool
-    @Environment(\.displayScale) private var displayScale
 
     /// Each trace is trimmed to `History.lineWindow`: a line stretches whatever it is given across
     /// its width, so it takes the last minute rather than the whole buffer bar charts draw from.
-    /// On the bar grid it keeps the whole buffer and shows as many samples as the bars would.
-    init(_ traces: [Trace], role: ChartRole, onBarGrid: Bool = false) {
-        self.traces = onBarGrid ? traces
-            : traces.map { Trace(Array($0.values.suffix(MetricsEngine.History.lineWindow)), $0.color) }
+    init(_ traces: [Trace], role: ChartRole) {
+        self.traces = traces.map { Trace(Array($0.values.suffix(MetricsEngine.History.lineWindow)), $0.color) }
         self.role = role
-        self.onBarGrid = onBarGrid
     }
 
     /// Single-series convenience — the common case.
-    init(_ values: [Double], color: Color = Theme.accent, role: ChartRole, onBarGrid: Bool = false) {
-        self.init([Trace(values, color)], role: role, onBarGrid: onBarGrid)
+    init(_ values: [Double], color: Color = Theme.accent, role: ChartRole) {
+        self.init([Trace(values, color)], role: role)
     }
 
     private var axis: ChartAxis {
@@ -1110,18 +1099,9 @@ struct Sparkline: View {
     var body: some View {
         Canvas(opaque: false, rendersAsynchronously: false) { ctx, size in
             guard size.width > 0, size.height > 0 else { return }
-            // Which samples are drawn, and where sample i of n sits across the width.
-            let shown: [Trace]
-            let xOf: (Int, Int) -> CGFloat
-            if onBarGrid {
-                let (bar, pitch) = BarPitch.snapped(scale: displayScale)
-                let n = BarPitch.fitting(width: size.width, scale: displayScale)
-                shown = traces.map { Trace(Array($0.values.suffix(n)), $0.color) }
-                xOf = { i, count in size.width - bar / 2 - CGFloat(count - 1 - i) * pitch }
-            } else {
-                shown = traces
-                xOf = { i, count in CGFloat(i) * size.width / CGFloat(count - 1) }
-            }
+            // Where sample i of n sits across the width.
+            let shown = traces
+            let xOf: (Int, Int) -> CGFloat = { i, count in CGFloat(i) * size.width / CGFloat(count - 1) }
             let (lo, hi) = axis.bounds(shown)
             let span = hi - lo
             let flat = span <= .ulpOfOne          // degenerate/flat series → center (not floor)
@@ -1315,41 +1295,6 @@ struct WellChart: View {
                                       scale: displayScale)
                     }
                 }
-            }
-        }
-    }
-}
-
-/// A slow level's line in its own well, under the same label strip as `WellChart` so the two stack
-/// as a pair: the Memory card's memory in use, which is read as a level and a trend and moves too
-/// little tick to tick for one-sample bars to say more than the line does. (The Sensors card's
-/// temperatures were the other user; they are bars since 2026-12-05, in wells grown to fill the card.)
-struct TrendWell: View {
-    let values: [Double]
-    let color: Color
-    var axis: ChartAxis = .fraction
-    let label: String
-    var value: String? = nil
-    /// Paired with a `WellChart`: draw on its bar grid so the two read on one time axis.
-    var onBarGrid = false
-
-    var body: some View {
-        ChartWell(guides: false) {
-            VStack(spacing: 0) {
-                HStack(spacing: Space.tight) {
-                    Text(label).font(Theme.font(.caption, .strong)).foregroundStyle(color)
-                    Spacer(minLength: 0)
-                    if let value {
-                        Text(value).font(Theme.font(.detail)).foregroundStyle(Theme.text)
-                    }
-                }
-                .lineLimit(1)
-                .padding(.horizontal, Space.tight)
-                .padding(.top, Space.hair)
-                // Pinned to the well's floor under the strip.
-                Sparkline(values, color: color, role: .inline(height: Layout.Meter.trendWell, axis: axis),
-                          onBarGrid: onBarGrid)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
             }
         }
     }

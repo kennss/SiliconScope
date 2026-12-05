@@ -1,7 +1,7 @@
 //
 //  File:      MenuBarView.swift
 //  Created:   2026-06-08
-//  Updated:   2026-11-20
+//  Updated:   2026-12-05
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Compact menu-bar popover content: the essentials at a glance (E/P, mem,
 //             GPU, bandwidth, power, die temp), trend sparklines, top processes, plus
@@ -174,9 +174,9 @@ struct MenuBarView: View {
         graphRow("MED", c[3], s.bandwidth.mediaText) {
             WellChart(values: monitor.history.media, color: c[3], ceiling: max(monitor.mediaPeakGBs, 0.5))
         }
+        // Bars like the rows around it: a line among five bar rows read as a different kind of chart.
         graphRow("MEM", c[4], String(format: "%.0f%%", s.memory.usedPercent)) {
-            Sparkline(monitor.history.memFraction, color: c[4],
-                      role: .inline(height: Layout.Meter.sparklineListRow, axis: .fraction))
+            WellChart(values: monitor.history.memFraction, color: c[4], ceiling: 1)
         }
         graphRow("MBW", c[5], s.bandwidth.totalText) {
             WellChart(values: monitor.history.bandwidth, color: c[5], ceiling: max(monitor.bandwidthPeakGBs, 1))

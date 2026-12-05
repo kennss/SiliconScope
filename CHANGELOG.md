@@ -7,6 +7,10 @@ card, "GPU memory" in the GPU dropdown and in Settings, and "VRAM" on Fleet tile
 dashboard "Mem" also named the memory-pressure state and the Memory card's trend. It is now
 VRAM in all of them: the bytes the GPU holds now, out of unified memory.
 
+**Memory in use is bars, like every other chart.** Under the Memory & Bandwidth card's BW
+bars, memory in use was still a line, and so was the MEM row among the SS cockpit's bar rows.
+Both are bars now, one per sample.
+
 ## v4.9.4 — 2026-12-05
 
 **🌡️ The Sensors card draws its temperatures as bars.** Each sensor group's temperature was a thin

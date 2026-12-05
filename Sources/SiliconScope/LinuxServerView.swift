@@ -1,7 +1,7 @@
 //
 //  File:      LinuxServerView.swift
 //  Created:   2026-07-22
-//  Updated:   2026-12-03
+//  Updated:   2026-12-05
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Detail dashboard for a remote LINUX / NVIDIA server — GPU-centric, distinct from the
 //             Mac layout. The header carries the machine's identity (OS, agent, cores, RAM, GPU,
@@ -14,7 +14,7 @@
 //             (load, VRAM, temperature), and the chosen card's chart, detail and processes below —
 //             four rows, still never taller than This Mac.
 //             Deliberately omits Apple-only concepts (ANE / E-P / Media).
-//  Notes:     Reuses the app's shared `WellChart` / `TrendWell` + `MetricPalette` (NOT Swift Charts)
+//  Notes:     Reuses the app's shared `WellChart` + `MetricPalette` (NOT Swift Charts)
 //             so it matches the local cards — GPU=green, VRAM=sky-cyan, CPU=blue, RAM=amber. Each
 //             chart card stacks two equal wells on 0…1 (util ÷100; VRAM/RAM fractions as-is), both
 //             bars, one per sample: utilisation above, memory in use below. Memory is bars here, not

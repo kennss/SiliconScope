@@ -1194,17 +1194,17 @@ private struct MemoryBandwidthCard: View {
             Spacer(minLength: 4)
             // #20: the dense Memory column has no room for its own trend, so the memory-used trend
             // shares this (sparser) column's spare space, under bandwidth-over-time. Bandwidth
-            // moves tick to tick, so it is bars, on the same observed-peak scale as the Total bar
-            // above; memory in use is a slow level, so it stays a line, scaled to total RAM, drawn
-            // on the bars' grid so the two wells read on one time axis.
+            // moves tick to tick, on the same observed-peak scale as the Total bar above; memory in
+            // use against installed RAM. Both are bars, one per sample on one grid, so a sample's
+            // two readings sit in the same column. Memory was a line, and under the bars it read as
+            // an afterthought, as it had on the Fleet tiles (docs/design-system.md §5.3).
             VStack(alignment: .leading, spacing: Space.card) {
                 WellChart(values: bwHistory, color: Self.bandwidthColor, label: "BW",
                           ceiling: max(bandwidthPeak, 1))
                     .frame(height: Layout.Meter.wellCompact)
-                TrendWell(values: memHistory, color: Self.memoryTrendColor,
-                          axis: .ceiling(max(memory.totalGB, 1)),
-                          label: "Mem", value: String(format: "%.0f%%", memory.usedPercent),
-                          onBarGrid: true)
+                WellChart(values: memHistory, color: Self.memoryTrendColor, label: "Mem",
+                          value: String(format: "%.0f%%", memory.usedPercent),
+                          ceiling: max(memory.totalGB, 1))
                     .frame(height: Layout.Meter.wellCompact)
             }
         }
@@ -1417,7 +1417,7 @@ private struct SensorGroupRow: View {
             // their place while the history fills.
             WellChart(values: history.map { $0.scaledToCeiling(Theme.hotCelsius) },
                       color: group.category.color)
-                .frame(minHeight: Layout.Meter.trendWell, maxHeight: .infinity)
+                .frame(minHeight: Layout.Meter.wellLeast, maxHeight: .infinity)
                 .padding(.top, Space.hair)
 
             if expanded {

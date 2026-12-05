@@ -498,10 +498,6 @@ Five items, corrected against the source. All are hierarchy problems; none needs
    - **Lines** (`Sparkline`) stay for slow levels read as a level — temperatures, memory in use —
      and for overlays, which bars cannot draw without hiding each other. A line takes the last
      `History.lineWindow` (60) samples, so its time span is unchanged.
-   - **A line paired with bars** (under a `WellChart`: the Memory trend under BW) is drawn on
-     the bars' grid instead
-     (`onBarGrid`): one point per bar centre, as many as the bars show, so the pair reads on one
-     time axis. Stretched, it spanned a different stretch of time than the bars next to it.
    - **Everywhere (2026-11-23):** Fleet tiles and the Linux server view no longer overlay two
      lines; each pair is a bars well and a line well (ANE and bandwidth are both bars). The
      Inspector draws CPU, IPC and power as bars that print their peak, and keeps memory as lines.
@@ -509,13 +505,15 @@ Five items, corrected against the source. All are hierarchy problems; none needs
      is bars there too: each Fleet tile is rows of two equal bar wells side by side, and the
      Linux view's GPU / VRAM and CPU / RAM cards stack two equal bar wells, the two cards at one
      height. A short line well beside or under tall bars read as an afterthought, and two bar
-     wells on one grid show each sample's two readings alike. The local Memory card keeps its
-     line.
+     wells on one grid show each sample's two readings alike.
    - **The Sensors card is bars (2026-12-05).** Each group's temperature is a bar well under its
      row, on the fixed 0…`hotCelsius` axis, and the wells share the card's height, so the card is
      as full as the Processes card beside it. As thin lines it read as half empty. An opened group
-     that no longer fits switches the card to scrolling, at the wells' least height. The Memory
-     card's memory-in-use line is now the only `TrendWell`.
+     that no longer fits switches the card to scrolling, at the wells' least height.
+   - **The Memory card and the cockpit's MEM row are bars too (2026-12-05),** for the reason
+     Fleet's memory became bars: under the BW bars, and among the cockpit's bar rows, the line
+     read as an afterthought. `TrendWell` and the line-on-bar-grid mode (`onBarGrid`) are gone.
+     Lines remain only in the Inspector (memory) and for overlays.
    - Still rejected: ring/donut gauges and the light theme (§2). The bars are the btop form in
      the existing palette, not iStat's look.
 
