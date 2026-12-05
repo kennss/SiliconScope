@@ -1050,7 +1050,10 @@ private struct AcceleratorCard: View {
                           value: String(format: "%.0f%%  ", gpu.usagePercent) + power.gpuText()
                               + String(format: "  %.0f MHz", gpu.freqMHz))
                 HStack(spacing: Space.hair) {
-                    WellChart(values: gpuMemHistory, color: memColor, label: "Mem",
+                    // "VRAM", as on Fleet tiles and in the menu bar: the GPU's share of unified
+                    // memory. "Mem" here read as the machine's memory, which two other dashboard
+                    // rows also call "Mem" (the workload's pressure state, the Memory card's trend).
+                    WellChart(values: gpuMemHistory, color: memColor, label: "VRAM",
                               value: String(format: "%.1f GB", gpu.inUseMemoryGB))
                     // Measured residency where there is one; otherwise ANE power against its peak,
                     // as the meter row did.

@@ -1,7 +1,7 @@
 //
 //  File:      MenuBarItemConfig.swift
 //  Created:   2026-07-27
-//  Updated:   2026-11-30
+//  Updated:   2026-12-05
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  The menu-bar item model for #27: a user-ordered LIST of item instances, replacing
 //             the static 8-entry Spec array in MetricBarController where each metric was welded
@@ -328,7 +328,9 @@ public enum DataChannel: String, Codable, CaseIterable, Sendable {
         case .cpuEfficiency:       return "E-cores"
         case .cpuPerformance:      return "P-cores"
         case .gpuUtilisation:      return "GPU"
-        case .gpuMemory:           return "GPU memory"
+        // "VRAM" everywhere this reading is named (dashboard, dropdown, Fleet): on unified
+        // memory it is the bytes the GPU holds now.
+        case .gpuMemory:           return "VRAM"
         case .mediaThroughput:     return "Media Engine"
         case .anePower:            return "Neural Engine"
         case .memoryUsed:          return "Used"

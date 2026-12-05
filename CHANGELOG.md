@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+**GPU memory is called VRAM everywhere.** The same reading was "Mem" on the dashboard's GPU
+card, "GPU memory" in the GPU dropdown and in Settings, and "VRAM" on Fleet tiles. On the
+dashboard "Mem" also named the memory-pressure state and the Memory card's trend. It is now
+VRAM in all of them: the bytes the GPU holds now, out of unified memory.
+
 ## v4.9.4 — 2026-12-05
 
 **🌡️ The Sensors card draws its temperatures as bars.** Each sensor group's temperature was a thin

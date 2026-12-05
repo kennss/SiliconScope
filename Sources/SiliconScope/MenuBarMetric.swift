@@ -1,7 +1,7 @@
 //
 //  File:      MenuBarMetric.swift
 //  Created:   2026-06-19
-//  Updated:   2026-11-20
+//  Updated:   2026-12-05
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  iStat-style menu-bar glyph renderers and the per-metric dropdown panels. Glyphs are
 //             drawn to NSImage (the only reliable way to render a live status-item label) and adapt
@@ -622,7 +622,7 @@ struct GPUMenuDropdown: View {
                           value: String(format: "%.0f%%  ", s.gpu.usagePercent) + s.power.gpuText()
                               + String(format: "  %.0f MHz", s.gpu.freqMHz))
                     .frame(height: Layout.Meter.wellDropdown)
-                WellChart(values: monitor.history.gpuMem, color: MetricPalette.gpuMemC, label: "GPU memory",
+                WellChart(values: monitor.history.gpuMem, color: MetricPalette.gpuMemC, label: "VRAM",
                           value: String(format: "%.1f GB in use", s.gpu.inUseMemoryGB))
                     .frame(height: Layout.Meter.wellCompact)
                 // Measured residency where there is one; otherwise ANE power against its peak.
