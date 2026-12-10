@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## v4.9.5 — 2026-12-11
+
+**The Mac agent no longer stops answering after a while.** Its sample loop never let go of the
+pipes it opened to run `ps` and `system_profiler`: about 85 stayed open after four and a half
+minutes, and an agent that had run for 13 days held 2,545 and reset every TLS handshake, so its
+Mac dropped out of Fleet until the agent was restarted. The process stayed up, so launchd
+did not restart it. Each pass now releases what it opened. @mimen found the cause in their fork.
 
 **GPU memory is called VRAM everywhere.** The same reading was "Mem" on the dashboard's GPU
 card, "GPU memory" in the GPU dropdown and in Settings, and "VRAM" on Fleet tiles. On the
@@ -11,13 +17,7 @@ VRAM in all of them: the bytes the GPU holds now, out of unified memory.
 bars, memory in use was still a line, and so was the MEM row among the SS cockpit's bar rows.
 Both are bars now, one per sample.
 
-**The Mac agent no longer stops answering after a while.** Its sample loop never let go of the
-pipes it opened to run `ps` and `system_profiler`: about 85 stayed open after four and a half
-minutes, and an agent that had run for 13 days held 2,545 and reset every TLS handshake, so its
-Mac dropped out of Fleet until the agent was restarted. The process stayed up, so launchd
-did not restart it. Each pass now releases what it opened. @mimen found the cause in their fork.
-
-Mac agent **1.4.5**.
+Mac agent **1.4.5**; Linux agent unchanged at **1.5.3**.
 
 ## v4.9.4 — 2026-12-05
 
