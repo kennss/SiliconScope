@@ -84,7 +84,10 @@ had to be guessed.
 - **[@mimen](https://github.com/mimen)** — the **Windows agent** ([#61](https://github.com/kennss/SiliconScope/pull/61)), Linux disk
   capacity with the container and NAS edge cases handled ([#62](https://github.com/kennss/SiliconScope/pull/62)), an Intel agent that
   reports the CPU it has instead of a fabricated GPU and Neural Engine ([#59](https://github.com/kennss/SiliconScope/pull/59)), and the
-  M5 Max memory temperature key, verified on the die ([#58](https://github.com/kennss/SiliconScope/pull/58)).
+  M5 Max memory temperature key, verified on the die ([#58](https://github.com/kennss/SiliconScope/pull/58)). And, in a branch of
+  their own fork, the cause of a Mac agent that stopped answering after hours or days: its sample loop
+  never drained an autorelease pool, so every pipe it opened to run `ps` stayed open until TLS
+  handshakes failed. Fixed in 4.9.5 (Mac agent 1.4.5).
 - **[@TianjinAI](https://github.com/TianjinAI)** — oMLX shows the model that is loaded, not the
   first one installed ([#67](https://github.com/kennss/SiliconScope/pull/67)), and pointed out that LM Studio's path had the same flaw
   ([#66](https://github.com/kennss/SiliconScope/issues/66)).
