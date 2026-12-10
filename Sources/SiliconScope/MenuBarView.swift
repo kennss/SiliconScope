@@ -1,7 +1,7 @@
 //
 //  File:      MenuBarView.swift
 //  Created:   2026-06-08
-//  Updated:   2026-12-05
+//  Updated:   2026-12-06
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Compact menu-bar popover content: the essentials at a glance (E/P, mem,
 //             GPU, bandwidth, power, die temp), trend sparklines, top processes, plus
@@ -152,8 +152,7 @@ struct MenuBarView: View {
     /// Each is plotted on a FIXED Y domain matching its bar (utilization 0...1, ANE/Media
     /// vs their tracked peaks, Mem BW vs its observed peak), so a small or flat signal reads
     /// small. Auto-scaling would stretch any series to fill the row — looks exaggerated.
-    /// Series that move tick to tick are bars, one per sample; memory in use is a slow level and
-    /// stays a line (Theme.swift, Sparkline).
+    /// Every trend row is bars, one per sample (WellChart, Theme.swift), memory in use included.
     @ViewBuilder
     private func metricGraphs(_ s: SystemSnapshot) -> some View {
         let c = MenuBarIcon.barColors.map(Color.init(nsColor:))
