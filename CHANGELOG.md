@@ -11,6 +11,14 @@ VRAM in all of them: the bytes the GPU holds now, out of unified memory.
 bars, memory in use was still a line, and so was the MEM row among the SS cockpit's bar rows.
 Both are bars now, one per sample.
 
+**The Mac agent no longer stops answering after a while.** Its sample loop never let go of the
+pipes it opened to run `ps` and `system_profiler`: about 85 stayed open after four and a half
+minutes, and an agent that had run for 13 days held 2,545 and reset every TLS handshake, so its
+Mac dropped out of Fleet until the agent was restarted. The process stayed up, so launchd
+did not restart it. Each pass now releases what it opened. @mimen found the cause in their fork.
+
+Mac agent **1.4.5**.
+
 ## v4.9.4 — 2026-12-05
 
 **🌡️ The Sensors card draws its temperatures as bars.** Each sensor group's temperature was a thin

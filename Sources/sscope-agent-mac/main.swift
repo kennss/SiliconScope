@@ -1,7 +1,7 @@
 //
 //  File:      main.swift
 //  Created:   2026-07-22
-//  Updated:   2026-11-23
+//  Updated:   2026-12-11
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Headless SiliconScope fleet agent for a Mac (launchd / CLI). Samples this Mac's live
 //             metrics via Core's SystemSampler once a second, maps them to MachineMetrics, and serves
@@ -31,7 +31,9 @@ import SiliconScopeCore
 // sent as a bound (`belowGBs`, #93).
 // 1.4.4: M5 Ultra bandwidth from the per-die memory controllers and a mostly-floor total sent as
 // a bound (#95); the M3 Ultra's second-die CPU temperatures (#94).
-private let agentVersion = "1.4.4"
+// 1.4.5: the sample loop drains an autorelease pool every pass. Without it the agent kept every
+// spawned tool's pipe open and, after hours to days, refused every TLS handshake.
+private let agentVersion = "1.4.5"
 private let defaultPort: UInt16 = 7799
 
 /// What the local AI runtime's API last said, and which runtimes the sample loop last saw — shared
@@ -240,7 +242,12 @@ Task.detached {
 let sampleQueue = DispatchQueue(label: "ai.calidalab.sscope-agent.sample")
 sampleQueue.async {
     var lastTick = Date()
-    while true {
+    // This block never returns, so the queue's own autorelease pool never drains. Each pass runs
+    // /bin/ps and, now and then, system_profiler; Foundation autoreleases their Pipe and
+    // FileHandle objects, and without a pool per pass every pipe stayed open. Measured: about 85
+    // pipe descriptors in 4.5 minutes; an agent up 13 days held 2,545 and reset every TLS
+    // handshake. One pool per pass releases them when the pass ends.
+    while true { autoreleasepool {
         var snap = loop.sample()
         runtimeAPI.observe(snap.aiRuntime)
         snap.runtimeAPI = runtimeAPI.latest()
@@ -253,7 +260,7 @@ sampleQueue.async {
                                                           lmStudioRunning: snap.aiRuntime.isLMStudioRunning))
         if let d = try? JSONEncoder().encode(payload) { cache.set(d) }
         Thread.sleep(forTimeInterval: 0.8)   // total cadence ≈ 1 s
-    }
+    } }
 }
 
 // Start the server off the main thread (SecPKCS12Import blocks on a secd XPC round trip).
