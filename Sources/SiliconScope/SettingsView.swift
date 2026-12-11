@@ -1,7 +1,7 @@
 //
 //  File:      SettingsView.swift
 //  Created:   2026-06-08
-//  Updated:   2026-11-20
+//  Updated:   2026-12-11
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Preferences window (Cmd+,). Refresh cadence, temperature unit, menu-bar
 //             compact GPU mode, which dashboard cards are shown, launch-at-login, threshold
@@ -39,6 +39,7 @@ struct SettingsView: View {
     @AppStorage("shareThisMac") private var shareThisMac = false
     @AppStorage(DashboardCardVisibility.key) private var hiddenCards = ""
     @State private var autoUpdate = false
+    @State private var autoInstall = false
     @State private var launchAtLogin = LoginItem.isEnabled
     @State private var agentToken: String?
 
@@ -118,6 +119,10 @@ struct SettingsView: View {
                 if UpdaterController.shared.canCheck {
                     Toggle("Automatically check for updates", isOn: $autoUpdate)
                         .onChange(of: autoUpdate) { _, on in UpdaterController.shared.automaticallyChecks = on }
+                    Toggle("Automatically install updates", isOn: $autoInstall)
+                        .onChange(of: autoInstall) { _, on in UpdaterController.shared.automaticallyInstalls = on }
+                        .disabled(!autoUpdate)
+                        .help("Downloads an update in the background and installs it the next time SiliconScope quits.")
                     Button("Check for Updates…") { UpdaterController.shared.checkForUpdates() }
                 }
             } header: {
@@ -179,6 +184,7 @@ struct SettingsView: View {
         .frame(width: Layout.Surface.settingsWidth, height: aiRuntimeAPIEnabled ? Layout.Surface.settingsHeightExpanded : Layout.Surface.settingsHeight)
         .onAppear {
             autoUpdate = UpdaterController.shared.automaticallyChecks
+            autoInstall = UpdaterController.shared.automaticallyInstalls
             if shareThisMac { agentToken = MacAgentController.shared.pairingToken }
         }
     }

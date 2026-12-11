@@ -2,7 +2,7 @@
 #
 #  File:      package.sh
 #  Created:   2026-06-09
-#  Updated:   2026-09-30
+#  Updated:   2026-12-11
 #  Developer: Kennt Kim / Calida Lab
 #  Overview:  Builds release SiliconScope.app, Developer ID–signs it (hardened runtime),
 #             notarizes + staples it, then ships a notarized DMG with an /Applications
@@ -99,6 +99,7 @@ cat > "$APPDIR/Contents/Info.plist" <<PLIST
   <key>SUFeedURL</key><string>$SU_FEED_URL</string>
   <key>SUPublicEDKey</key><string>$SU_PUBLIC_KEY</string>
   <key>SUEnableAutomaticChecks</key><true/>
+  <key>SUAutomaticallyUpdate</key><true/>
   <key>NSLocalNetworkUsageDescription</key><string>SiliconScope discovers monitoring agents on your local network to show remote machines (e.g. a Linux GPU box) in the Fleet view.</string>
   <key>NSBonjourServices</key>
   <array><string>_sscope-agent._tcp</string></array>

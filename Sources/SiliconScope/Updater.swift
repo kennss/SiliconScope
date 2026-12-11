@@ -1,7 +1,7 @@
 //
 //  File:      Updater.swift
 //  Created:   2026-06-19
-//  Updated:   2026-06-19
+//  Updated:   2026-12-11
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Sparkle auto-update wrapper. The self-distributed (non-App-Store) app checks a
 //             GitHub-Releases appcast for new signed/notarized DMGs and can install them.
@@ -10,6 +10,10 @@
 //             so it stays inert and "Check for Updates" is disabled. Sparkle reads its config
 //             from Info.plist (injected by scripts/package.sh) and verifies updates with the
 //             EdDSA public key whose private half lives in the developer's keychain.
+//             Info.plist turns on SUAutomaticallyUpdate, so by default an update downloads in the
+//             background and installs when the app next quits (no forced relaunch: a monitor that
+//             restarts on its own loses its charts). Sparkle stores a user's own choice over
+//             that default; after about a week without a quit it falls back to its update prompt.
 //
 import SwiftUI
 import Sparkle
@@ -38,5 +42,11 @@ final class UpdaterController: ObservableObject {
     var automaticallyChecks: Bool {
         get { controller?.updater.automaticallyChecksForUpdates ?? false }
         set { controller?.updater.automaticallyChecksForUpdates = newValue }
+    }
+
+    /// Download found updates in the background and install them when the app quits.
+    var automaticallyInstalls: Bool {
+        get { controller?.updater.automaticallyDownloadsUpdates ?? false }
+        set { controller?.updater.automaticallyDownloadsUpdates = newValue }
     }
 }
