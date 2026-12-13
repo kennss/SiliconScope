@@ -10,6 +10,8 @@
 
 [![#2 Swift Repository Of The Day](https://trendshift.io/api/badge/trendshift/repositories/57307/daily?language=Swift)](https://trendshift.io/repositories/57307)
 
+> **Neu vom selben Entwickler — [SpectaShell](https://www.calidalab.ai/spectashell/):** das Terminal für KI-Agenten und der SSH-Client in einer App, für Mac, iPad und iPhone. Deine Shells laufen auf ihrem Rechner weiter; wenn Claude Code dich braucht, zeigt es dein Sperrbildschirm. Kostenlose Beta — [Mac-Download](https://www.calidalab.ai/spectashell/download/SpectaShell.dmg) · [TestFlight](https://testflight.apple.com/join/wMgwwcKb)
+
 **Ein Systemmonitor für Apple Silicon, der ohne sudo auskommt**: ein natives SwiftUI-Dashboard
 **und** eine vollständige Menüleisten-Suite. Er erfasst auch das, was weder die Aktivitätsanzeige
 noch Terminal-Monitore zeigen: **ANE (Neural Engine)**, **Media Engine** und **Speicherbandbreite**.
@@ -274,6 +276,7 @@ technische Hintergründe findest du im **[englischen README](README.md)**.
 
 Software, die lokal auf dem Gerät läuft und den Datenschutz an erste Stelle setzt, überwiegend für Apple Silicon:
 
+- **[SpectaShell](https://www.calidalab.ai/spectashell/)**: Terminal für KI-Agenten und SSH-Client in einer App (Mac/iPad/iPhone). Shells laufen auf dem Host weiter, auch wenn das WLAN abbricht, der Rechner schläft oder du die App beendest; fragt Claude Code nach einer Erlaubnis, antwortest du direkt vom Sperrbildschirm des iPhones. Normales SSH auf Port 22, kein Konto, Schlüssel hinter Face ID; der [Keeper](https://github.com/kennss/spectashell-keeper) ist Open Source. Kostenlose Beta.
 - **[SpectaLing](https://spectaling.calidalab.ai/)**: Transkription direkt auf dem Gerät, dazu Live-Übersetzung und Simultandolmetschen (Mac/iPad). Eine datenschutzfreundliche Alternative zu MacWhisper.
 - **[SpectArk](https://spectark.calidalab.ai/)**: versionierte Echtzeit-Backups für die Mac-Ordner, die dir wichtig sind. Jede Änderung ist binnen Sekunden gesichert, mit Wiederherstellungspunkten wie bei Time Machine, auf jeder beliebigen Festplatte oder jedem NAS.
 - **[SpectaBooks](https://spectabooks.calidalab.ai/)**: ein Reader für die Bücher, die du bereits besitzt. Text, EPUB, PDF und Comics aus eigenen Ordnern, iCloud Drive oder Google Drive; die Leseposition wird zwischen iPhone, iPad und Mac synchronisiert, Vorlesen und Übersetzen laufen direkt auf dem Gerät.

@@ -10,6 +10,8 @@
 
 [![#2 Swift Repository Of The Day](https://trendshift.io/api/badge/trendshift/repositories/57307/daily?language=Swift)](https://trendshift.io/repositories/57307)
 
+> **同一位開發者的新作 — [SpectaShell](https://www.calidalab.ai/spectashell/)：** 為 AI 代理打造的終端機，同時也是 SSH 用戶端，一個 App 涵蓋 Mac、iPad 和 iPhone。Shell 會一直在原本的機器上執行；Claude Code 需要你時，鎖定畫面會通知你。免費測試版 — [Mac 下載](https://www.calidalab.ai/spectashell/download/SpectaShell.dmg) · [TestFlight](https://testflight.apple.com/join/wMgwwcKb)
+
 **免 sudo 的 Apple Silicon 系統監控工具**。它同時是原生的 SwiftUI 儀表板**和**一整套選單列工具，並把活動監視器與終端機監控工具不會顯示的 **ANE（Neural Engine）**、**Media Engine** 與**記憶體頻寬**當成主要項目來追蹤。
 
 當初只是想*親眼看看*裝置端 AI 與媒體工作負載怎麼使用 Apple Silicon 上的各個加速器，後來一路發展成可以取代 iStat Menus 的日常監控工具。
@@ -180,6 +182,7 @@ App 已使用 Developer ID 簽署並通過 **Apple 公證**，開啟時不會跳
 
 重視隱私、在裝置端執行的軟體（大多針對 Apple Silicon）：
 
+- **[SpectaShell](https://www.calidalab.ai/spectashell/)**：為 AI 代理打造的終端機兼 SSH 用戶端（Mac/iPad/iPhone）。Wi-Fi 中斷、電腦睡眠，甚至關掉 App，Shell 都會在主機上繼續執行；Claude Code 請求權限時，直接在 iPhone 鎖定畫面上回覆。使用標準 SSH（22 埠），不需要帳號，金鑰由 Face ID 保護；[keeper](https://github.com/kennss/spectashell-keeper) 是開源的。免費測試版。
 - **[SpectaLing](https://spectaling.calidalab.ai/)**：裝置端語音轉錄，加上即時翻譯與口譯（Mac/iPad）。重視隱私的 MacWhisper 替代方案。
 - **[SpectArk](https://spectark.calidalab.ai/)**：即時備份你在乎的 Mac 資料夾並保留每個版本，任何變更都會在幾秒內存下，提供類似 Time Machine 的還原點，可以備份到任何磁碟或 NAS。
 - **[SpectaBooks](https://spectabooks.calidalab.ai/zh/)**：一個 App 讀遍你手邊已有的書。自己的資料夾、iCloud Drive 或 Google Drive 裡的文字檔、EPUB、PDF 與漫畫都能讀，閱讀進度在 iPhone、iPad 與 Mac 之間同步，朗讀與翻譯也都在裝置端完成。
