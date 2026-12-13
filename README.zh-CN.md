@@ -7,7 +7,7 @@
 
 [![#2 Swift Repository Of The Day](https://trendshift.io/api/badge/trendshift/repositories/57307/daily?language=Swift)](https://trendshift.io/repositories/57307)
 
-> **同一位开发者的新作 — [SpectaShell](https://www.calidalab.ai/spectashell/)：** 面向 AI 智能体的终端，同时也是 SSH 客户端，一个 App 覆盖 Mac、iPad 和 iPhone。Shell 一直在原来的机器上运行；Claude Code 需要你时，锁屏会提醒你。免费测试版 — [Mac 下载](https://www.calidalab.ai/spectashell/download/SpectaShell.dmg) · [TestFlight](https://testflight.apple.com/join/wMgwwcKb)
+> **同一位开发者的新作 — [SpectaShell](https://www.calidalab.ai/spectashell/)：** 面向 AI 智能体的终端，同时也是 SSH 客户端，一个 App 覆盖 Mac、iPad 和 iPhone。Shell 一直在原来的机器上运行；Claude Code 需要你时，锁屏会提醒你。免费测试版 — [Mac 下载](https://www.calidalab.ai/spectashell/download/SpectaShell.dmg) · [TestFlight](https://testflight.apple.com/join/wMgwwcKb) · [GitHub 源码](https://github.com/kennss/spectashell)
 
 **无需 sudo 的 Apple Silicon 系统监控工具。** 它既有原生 SwiftUI 仪表盘，**也有**一整套菜单栏组件。活动监视器和终端监控工具看不到的 **ANE（Neural Engine）**、**Media Engine** 和**内存带宽**，在这里都是重点监测项。
 
@@ -176,7 +176,7 @@ App 已使用 Developer ID 签名并通过 **Apple 公证**，打开时不会弹
 
 注重隐私、在设备端运行的软件（主要面向 Apple Silicon）：
 
-- **[SpectaShell](https://www.calidalab.ai/spectashell/)** — 面向 AI 智能体的终端兼 SSH 客户端（Mac/iPad/iPhone）。Wi-Fi 断开、电脑休眠，甚至退出 App，Shell 都会在主机上继续运行；Claude Code 请求权限时，直接在 iPhone 锁屏上回复。使用标准 SSH（22 端口），无需账号，密钥由 Face ID 保护；[keeper](https://github.com/kennss/spectashell-keeper) 是开源的。免费测试版。
+- **[SpectaShell](https://www.calidalab.ai/spectashell/)** — 面向 AI 智能体的终端兼 SSH 客户端（Mac/iPad/iPhone）。Wi-Fi 断开、电脑休眠，甚至退出 App，Shell 都会在主机上继续运行；Claude Code 请求权限时，直接在 iPhone 锁屏上回复。使用标准 SSH（22 端口），无需账号，密钥由 Face ID 保护；[App](https://github.com/kennss/spectashell)（GPL-3.0）和 [keeper](https://github.com/kennss/spectashell-keeper)（Apache 2.0）都是开源的。免费测试版。
 - **[SpectaLing](https://spectaling.calidalab.ai/)** — 端侧转录，外加实时翻译和同声传译（Mac/iPad）。注重隐私的 MacWhisper 替代品。
 - **[SpectArk](https://spectark.calidalab.ai/)** — 只备份你在意的 Mac 文件夹，实时保留每个版本：每次改动几秒内存档，提供 Time Machine 式的恢复点，可备份到任意磁盘或 NAS。
 - **[SpectaBooks](https://spectabooks.calidalab.ai/zh-Hans/)** — 给你手头已有的书用的阅读器：读取你自己的文件夹、iCloud Drive 或 Google Drive 里的文本、EPUB、PDF 和漫画，阅读进度在 iPhone、iPad 和 Mac 之间同步，朗读和翻译都在设备端完成。

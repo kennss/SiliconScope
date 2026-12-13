@@ -10,7 +10,7 @@
 
 [![#2 Swift Repository Of The Day](https://trendshift.io/api/badge/trendshift/repositories/57307/daily?language=Swift)](https://trendshift.io/repositories/57307)
 
-> **New from the same developer — [SpectaShell](https://www.calidalab.ai/spectashell/):** the terminal for AI agents and the SSH client, in one app for Mac, iPad and iPhone. Your shells keep running on their machine; when Claude Code needs you, your lock screen says so. Free beta — [Mac download](https://www.calidalab.ai/spectashell/download/SpectaShell.dmg) · [TestFlight](https://testflight.apple.com/join/wMgwwcKb)
+> **New from the same developer — [SpectaShell](https://www.calidalab.ai/spectashell/):** the terminal for AI agents and the SSH client, in one app for Mac, iPad and iPhone. Your shells keep running on their machine; when Claude Code needs you, your lock screen says so. Free beta — [Mac download](https://www.calidalab.ai/spectashell/download/SpectaShell.dmg) · [TestFlight](https://testflight.apple.com/join/wMgwwcKb) · [Source on GitHub](https://github.com/kennss/spectashell)
 
 A **sudoless Apple Silicon system monitor** — a native SwiftUI dashboard **and** a full
 menu-bar suite — with first-class **ANE (Neural Engine)**, **Media Engine**, and
@@ -382,7 +382,7 @@ was born from building it. Free open beta on TestFlight — same ethos: nothing 
 
 Privacy-first, on-device software — mostly for Apple Silicon:
 
-- **[SpectaShell](https://www.calidalab.ai/spectashell/)** — the terminal for AI agents and the SSH client, in one app (Mac/iPad/iPhone). Shells keep running on the host through Wi-Fi drops, sleep and quitting the app; when Claude Code asks for permission, answer from your iPhone's lock screen. Plain SSH on port 22, no account, keys behind Face ID; the [keeper](https://github.com/kennss/spectashell-keeper) is open source. Free beta.
+- **[SpectaShell](https://www.calidalab.ai/spectashell/)** — the terminal for AI agents and the SSH client, in one app (Mac/iPad/iPhone). Shells keep running on the host through Wi-Fi drops, sleep and quitting the app; when Claude Code asks for permission, answer from your iPhone's lock screen. Plain SSH on port 22, no account, keys behind Face ID; open source: the [app](https://github.com/kennss/spectashell) (GPL-3.0) and its [keeper](https://github.com/kennss/spectashell-keeper) (Apache 2.0). Free beta.
 - **[SpectaLing](https://spectaling.calidalab.ai/)** — on-device transcription + live translation & interpretation (Mac/iPad). A privacy-first MacWhisper alternative.
 - **[SpectArk](https://spectark.calidalab.ai/)** — realtime, versioned backup for the Mac folders you care about: every change saved within seconds, Time Machine–style restore points, to any disk or NAS.
 - **[SpectaBooks](https://spectabooks.calidalab.ai/)** — one reader for the books you already have: text, EPUB, PDF and comics from your own folders, iCloud Drive or Google Drive, with your place synced across iPhone, iPad and Mac, and on-device read-aloud and translation.

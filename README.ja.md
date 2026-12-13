@@ -10,7 +10,7 @@
 
 [![#2 Swift Repository Of The Day](https://trendshift.io/api/badge/trendshift/repositories/57307/daily?language=Swift)](https://trendshift.io/repositories/57307)
 
-> **同じ開発者の新しいアプリ — [SpectaShell](https://www.calidalab.ai/spectashell/)：** AI エージェントのためのターミナルと SSH クライアントを一つにしたアプリです（Mac・iPad・iPhone）。シェルは元のマシンで動き続け、Claude Code があなたを必要とするとロック画面に通知が届きます。無料ベータ — [Mac 版ダウンロード](https://www.calidalab.ai/spectashell/download/SpectaShell.dmg) · [TestFlight](https://testflight.apple.com/join/wMgwwcKb)
+> **同じ開発者の新しいアプリ — [SpectaShell](https://www.calidalab.ai/spectashell/)：** AI エージェントのためのターミナルと SSH クライアントを一つにしたアプリです（Mac・iPad・iPhone）。シェルは元のマシンで動き続け、Claude Code があなたを必要とするとロック画面に通知が届きます。無料ベータ — [Mac 版ダウンロード](https://www.calidalab.ai/spectashell/download/SpectaShell.dmg) · [TestFlight](https://testflight.apple.com/join/wMgwwcKb) · [GitHub のソース](https://github.com/kennss/spectashell)
 
 **sudo なしで動く Apple Silicon 用のシステムモニター**です。ネイティブ SwiftUI のダッシュボード**と**、メニューバー項目一式を備えています。Activity Monitor やターミナル系のモニターでは見えない **ANE（Neural Engine）**・**Media Engine**・**メモリ帯域幅**も、CPU や GPU と同じ扱いで常に表示します。
 
@@ -181,7 +181,7 @@ Developer ID で署名し、**Apple の公証**も受けているので、Gateke
 
 プライバシーを重視し、デバイス上で完結するソフトウェアを作っています（主に Apple Silicon 向け）。
 
-- **[SpectaShell](https://www.calidalab.ai/spectashell/)**：AI エージェント向けのターミナルと SSH クライアントを一つにしたアプリ（Mac/iPad/iPhone）。Wi-Fi が切れても、スリープしても、アプリを終了しても、シェルはホスト上で動き続けます。Claude Code が許可を求めたら、iPhone のロック画面から答えられます。ポート 22 の普通の SSH なのでアカウント不要、鍵は Face ID で保護します。[keeper](https://github.com/kennss/spectashell-keeper) はオープンソースです。無料ベータ。
+- **[SpectaShell](https://www.calidalab.ai/spectashell/)**：AI エージェント向けのターミナルと SSH クライアントを一つにしたアプリ（Mac/iPad/iPhone）。Wi-Fi が切れても、スリープしても、アプリを終了しても、シェルはホスト上で動き続けます。Claude Code が許可を求めたら、iPhone のロック画面から答えられます。ポート 22 の普通の SSH なのでアカウント不要、鍵は Face ID で保護します。[アプリ](https://github.com/kennss/spectashell)（GPL-3.0）も [keeper](https://github.com/kennss/spectashell-keeper)（Apache 2.0）もオープンソースです。無料ベータ。
 - **[SpectaLing](https://spectaling.calidalab.ai/)**：オンデバイスの文字起こしと、リアルタイム翻訳・同時通訳（Mac/iPad）。プライバシーを重視した MacWhisper の代替です。
 - **[SpectArk](https://spectark.calidalab.ai/)**：大事なフォルダだけを守る、macOS 用のリアルタイム・バージョン管理バックアップ。変更は数秒以内に保存され、Time Machine のような復元ポイントから戻せます。保存先は任意のディスクや NAS です。
 - **[SpectaBooks](https://spectabooks.calidalab.ai/ja/)**：手持ちの本を読むためのリーダー。自分のフォルダ・iCloud Drive・Google Drive にあるテキスト・EPUB・PDF・コミックを開け、読んでいた位置は iPhone・iPad・Mac の間で引き継がれます。読み上げと翻訳はデバイス上で処理します。

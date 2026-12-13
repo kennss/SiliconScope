@@ -10,7 +10,7 @@
 
 [![#2 Swift Repository Of The Day](https://trendshift.io/api/badge/trendshift/repositories/57307/daily?language=Swift)](https://trendshift.io/repositories/57307)
 
-> **같은 개발자의 새 앱 — [SpectaShell](https://www.calidalab.ai/ko/spectashell/):** AI 에이전트를 위한 터미널과 SSH 클라이언트를 한 앱에 담았습니다(Mac·iPad·iPhone). 셸은 원래 기계에서 계속 돌아가고, Claude Code가 나를 찾으면 잠금 화면에 알림이 뜹니다. 무료 베타 — [Mac 다운로드](https://www.calidalab.ai/spectashell/download/SpectaShell.dmg) · [TestFlight](https://testflight.apple.com/join/wMgwwcKb)
+> **같은 개발자의 새 앱 — [SpectaShell](https://www.calidalab.ai/ko/spectashell/):** AI 에이전트를 위한 터미널과 SSH 클라이언트를 한 앱에 담았습니다(Mac·iPad·iPhone). 셸은 원래 기계에서 계속 돌아가고, Claude Code가 나를 찾으면 잠금 화면에 알림이 뜹니다. 무료 베타 — [Mac 다운로드](https://www.calidalab.ai/spectashell/download/SpectaShell.dmg) · [TestFlight](https://testflight.apple.com/join/wMgwwcKb) · [GitHub 소스](https://github.com/kennss/spectashell)
 
 **sudo 없이 돌아가는 Apple Silicon 시스템 모니터**입니다. 네이티브 SwiftUI 대시보드와 메뉴바
 아이템 한 벌로 구성되며, Activity Monitor나 터미널 모니터에서는 볼 수 없는 **ANE(Neural Engine)**,
@@ -254,7 +254,7 @@ Intelligence)을 갖춘 비디오 플레이어입니다. 같은 Calida Lab에서
 
 개인정보를 기기 안에 두는 소프트웨어를 만듭니다. 대부분 Apple Silicon용입니다.
 
-- **[SpectaShell](https://www.calidalab.ai/ko/spectashell/)** — AI 에이전트용 터미널과 SSH 클라이언트를 한 앱으로(Mac/iPad/iPhone). Wi-Fi가 끊기거나 잠자기에 들어가도, 앱을 꺼도 셸은 호스트에서 계속 돌아갑니다. Claude Code가 권한을 물으면 iPhone 잠금 화면에서 답할 수 있습니다. 포트 22의 평범한 SSH라 계정이 필요 없고, 키는 Face ID로 보호합니다. [keeper](https://github.com/kennss/spectashell-keeper)는 오픈 소스입니다. 무료 베타.
+- **[SpectaShell](https://www.calidalab.ai/ko/spectashell/)** — AI 에이전트용 터미널과 SSH 클라이언트를 한 앱으로(Mac/iPad/iPhone). Wi-Fi가 끊기거나 잠자기에 들어가도, 앱을 꺼도 셸은 호스트에서 계속 돌아갑니다. Claude Code가 권한을 물으면 iPhone 잠금 화면에서 답할 수 있습니다. 포트 22의 평범한 SSH라 계정이 필요 없고, 키는 Face ID로 보호합니다. [앱](https://github.com/kennss/spectashell)(GPL-3.0)과 [keeper](https://github.com/kennss/spectashell-keeper)(Apache 2.0) 모두 오픈 소스입니다. 무료 베타.
 - **[SpectaLing](https://spectaling.calidalab.ai/)** — 기기 안에서 하는 받아쓰기와 실시간 번역·통역(Mac/iPad). 개인정보를 지키는 MacWhisper 대안입니다.
 - **[SpectArk](https://spectark.calidalab.ai/)** — 중요한 폴더만 골라 실시간으로 버전을 남기는 Mac 백업. 바뀐 내용은 몇 초 안에 저장되고, Time Machine처럼 복원 지점으로 되돌릴 수 있으며, 어떤 디스크나 NAS에도 백업할 수 있습니다.
 - **[SpectaBooks](https://spectabooks.calidalab.ai/ko/)** — 이미 가진 책을 한곳에서 읽는 리더. 내 폴더, iCloud Drive, Google Drive에 있는 텍스트·EPUB·PDF·만화를 읽고, 읽던 위치는 iPhone·iPad·Mac에서 이어집니다. 읽어 주기와 번역은 기기 안에서 처리합니다.
