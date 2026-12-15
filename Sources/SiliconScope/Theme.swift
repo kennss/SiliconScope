@@ -1,7 +1,7 @@
 //
 //  File:      Theme.swift
 //  Created:   2026-06-08
-//  Updated:   2026-12-05
+//  Updated:   2026-12-15
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Shared visual language and reusable UI atoms (Card, Bar, KV, Sparkline, the
 //             WellChart / MirroredWellChart bar charts, PopoverButtonStyle), plus the Layout
@@ -18,6 +18,10 @@
 //             line only where bars cannot go — overlays, and the Inspector's memory. Line charts
 //             take MetricsEngine.History.lineWindow samples; bar charts as many of
 //             History.capacity as fit at a fixed pitch.
+//             ⚠️ Live charts are SwiftUI Shapes, never a Canvas: a Canvas whose drawing is wider
+//             than ~512 px and changes every tick leaves one RenderBox SurfacePool timer behind
+//             per redraw (macOS 27.2, measured) — 287k timers and 1.2 GB after 4.5 days, the
+//             idle-CPU growth. See docs/energy-optimization.md §4c.
 //
 import SwiftUI
 import SiliconScopeCore
@@ -1093,58 +1097,26 @@ struct Sparkline: View {
         return false
     }
 
-    // Drawn with a Canvas instead of Swift Charts: ~13 live sparklines rebuilt every tick made
-    // Charts' mark/scale/plot view-graph the dominant energy cost (docs/energy-optimization.md
-    // FIX 1). A Canvas is a single draw closure — same look, far cheaper per redraw.
+    // Drawn as Shapes. Not Swift Charts: ~13 live sparklines rebuilt every tick made Charts'
+    // mark/scale/plot view-graph the dominant energy cost (docs/energy-optimization.md FIX 1).
+    // Not a Canvas either: a wide Canvas redrawn every tick piles up RenderBox timers (file header).
     var body: some View {
-        Canvas(opaque: false, rendersAsynchronously: false) { ctx, size in
-            guard size.width > 0, size.height > 0 else { return }
-            // Where sample i of n sits across the width.
-            let shown = traces
-            let xOf: (Int, Int) -> CGFloat = { i, count in CGFloat(i) * size.width / CGFloat(count - 1) }
-            let (lo, hi) = axis.bounds(shown)
-            let span = hi - lo
-            let flat = span <= .ulpOfOne          // degenerate/flat series → center (not floor)
-
+        let (lo, hi) = axis.bounds(traces)
+        ZStack {
             // Dotted horizontal gridlines behind every trace (#24): 3 evenly-spaced interior lines,
             // drawn ONCE for the chart rather than once per series.
             if showsGrid {
-                var g = Path()
-                for k in 1...3 {
-                    let y = size.height * CGFloat(k) / 4
-                    g.move(to: CGPoint(x: 0, y: y)); g.addLine(to: CGPoint(x: size.width, y: y))
-                }
-                ctx.stroke(g, with: .color(Theme.dim.opacity(0.40)),
-                           style: StrokeStyle(lineWidth: 0.6, dash: [2, 3]))
+                GuideLines(snapped: false)
+                    .stroke(Theme.dim.opacity(0.40), style: StrokeStyle(lineWidth: 0.6, dash: [2, 3]))
             }
-
-            for trace in shown where trace.values.count > 1 {
-                let count = trace.values.count
-                func point(_ i: Int) -> CGPoint {
-                    let norm = flat ? 0.5 : (trace.values[i] - lo) / span
-                    return CGPoint(x: xOf(i, count), y: (1 - CGFloat(norm)) * size.height)
-                }
-                // A gap (`.nan`) is a tick we did not measure, not a tick that read zero — see
-                // MetricDemand.swift. It breaks the trace into runs: each run is stroked and
-                // filled on its own, so the chart shows blank where there is no reading rather
-                // than drawing a straight line across the hole as though the value held.
-                for run in finiteRuns(trace.values) where run.count > 1 {
-                    var line = Path()
-                    line.move(to: point(run[0]))
-                    for i in run.dropFirst() { line.addLine(to: point(i)) }
-                    // Area = the line closed down to the baseline, filled with a top→bottom
-                    // gradient. Closed under the run's own span, so a gap leaves no fill either.
-                    var area = line
-                    area.addLine(to: CGPoint(x: xOf(run[run.count - 1], count), y: size.height))
-                    area.addLine(to: CGPoint(x: xOf(run[0], count), y: size.height))
-                    area.closeSubpath()
-                    // Area quiet, line full: the fill is the large surface, the stroke is the mark.
-                    ctx.fill(area, with: .linearGradient(
-                        Gradient(colors: [Ink(trace.color).fill.color.opacity(0.26), .clear]),
-                        startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
-                    ctx.stroke(line, with: .color(trace.color),
-                               style: StrokeStyle(lineWidth: 1.2, lineJoin: .round))
-                }
+            ForEach(traces.indices, id: \.self) { t in
+                let trace = traces[t]
+                // Area quiet, line full: the fill is the large surface, the stroke is the mark.
+                SparkTraceShape(values: trace.values, lo: lo, hi: hi, closed: true)
+                    .fill(LinearGradient(colors: [Ink(trace.color).fill.color.opacity(0.26), .clear],
+                                         startPoint: .top, endPoint: .bottom))
+                SparkTraceShape(values: trace.values, lo: lo, hi: hi, closed: false)
+                    .stroke(trace.color, style: StrokeStyle(lineWidth: 1.2, lineJoin: .round))
             }
         }
         .modifier(SparkSize(role: role))
@@ -1168,6 +1140,59 @@ private func finiteRuns(_ values: [Double]) -> [[Int]] {
     return runs
 }
 
+/// One Sparkline trace, stretched across the width on the shared `lo`…`hi` axis: its line
+/// (`closed` false) or the area under it (`closed` true).
+///
+/// A gap (`.nan`) is a tick we did not measure, not a tick that read zero — see MetricDemand.swift.
+/// It breaks the trace into runs, each its own subpath, so the chart shows blank where there is no
+/// reading rather than drawing a straight line across the hole as though the value held. An area is
+/// closed under its run's own span, so a gap leaves no fill either.
+private struct SparkTraceShape: Shape {
+    let values: [Double]
+    let lo: Double
+    let hi: Double
+    let closed: Bool
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let count = values.count
+        guard count > 1, rect.width > 0, rect.height > 0 else { return path }
+        let span = hi - lo
+        let flat = span <= .ulpOfOne          // degenerate/flat series → center (not floor)
+        func x(_ i: Int) -> CGFloat { rect.minX + CGFloat(i) * rect.width / CGFloat(count - 1) }
+        func point(_ i: Int) -> CGPoint {
+            let norm = flat ? 0.5 : (values[i] - lo) / span
+            return CGPoint(x: x(i), y: rect.minY + (1 - CGFloat(norm)) * rect.height)
+        }
+        for run in finiteRuns(values) where run.count > 1 {
+            path.move(to: point(run[0]))
+            for i in run.dropFirst() { path.addLine(to: point(i)) }
+            if closed {
+                path.addLine(to: CGPoint(x: x(run[run.count - 1]), y: rect.maxY))
+                path.addLine(to: CGPoint(x: x(run[0]), y: rect.maxY))
+                path.closeSubpath()
+            }
+        }
+        return path
+    }
+}
+
+/// Three evenly spaced horizontal guide lines across the rect, `snapped` to whole points or not.
+private struct GuideLines: Shape {
+    var snapped = true
+
+    func path(in rect: CGRect) -> Path {
+        var g = Path()
+        for k in 1...3 {
+            var y = rect.height * CGFloat(k) / 4
+            if snapped { y = y.rounded() }
+            g.move(to: CGPoint(x: rect.minX, y: rect.minY + y))
+            g.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + y))
+        }
+        return g
+    }
+}
+
 // MARK: - Well charts
 
 /// The recessed box a well chart sits in: darker than the card, a hairline edge, and three faint
@@ -1180,14 +1205,12 @@ private struct ChartWell<Content: View>: View {
     var body: some View {
         content
             .background {
-                Canvas { ctx, size in
-                    guard guides, size.height >= 30 else { return }
-                    var g = Path()
-                    for k in 1...3 {
-                        let y = (size.height * CGFloat(k) / 4).rounded()
-                        g.move(to: CGPoint(x: 0, y: y)); g.addLine(to: CGPoint(x: size.width, y: y))
+                if guides {
+                    GeometryReader { geo in
+                        if geo.size.height >= 30 {
+                            GuideLines().stroke(Color.white.opacity(0.05), lineWidth: 0.5)
+                        }
                     }
-                    ctx.stroke(g, with: .color(Color.white.opacity(0.05)), lineWidth: 0.5)
                 }
             }
             .background(Theme.bg.opacity(0.7), in: RoundedRectangle(cornerRadius: Radius.swatch * 2))
@@ -1218,32 +1241,74 @@ private enum BarPitch {
     }
 }
 
-/// Draws one series as dense bars standing on `baseline` and growing toward `extent` (negative =
-/// upward), newest at the right edge, as many of the most recent samples as fit `width`.
+/// One series as dense bars, newest at the right edge, as many of the most recent samples as fit
+/// the width. `side` says where they stand: on the bottom edge (`.full`), or on the middle line,
+/// rising (`.upper`) or hanging (`.lower`) — the two halves of a mirrored chart.
 ///
 /// One bar is one sample — nothing is drawn between ticks that was not read. A gap (`.nan`, a tick
 /// that was not measured — MetricDemand.swift) draws nothing, while a measured value never draws
 /// less than one pixel, so "measured zero" and "not measured" stay distinguishable.
-/// Bars are snapped to the pixel grid so they stay crisp at any zoom.
-private func drawBarSeries(_ ctx: GraphicsContext, values: [Double], color: Color, top: Double,
-                           baseline: CGFloat, extent: CGFloat, width: CGFloat, scale: CGFloat) {
-    guard top > 0, width > 0, !values.isEmpty else { return }
-    func snap(_ v: CGFloat) -> CGFloat { (v * scale).rounded() / scale }
-    let (bar, pitch) = BarPitch.snapped(scale: scale)
-    let shown = values.suffix(BarPitch.fitting(width: width, scale: scale))
-    let minHeight = 1 / scale
-    var bars = Path()
-    for (k, v) in shown.reversed().enumerated() where v.isFinite {
-        let x = snap(width - bar - CGFloat(k) * pitch)
-        let h = max(minHeight, snap(CGFloat(min(1, max(0, v / top))) * abs(extent)))
-        let y = extent < 0 ? baseline - h : baseline
-        bars.addRect(CGRect(x: x, y: y, width: bar, height: h))
+/// Bars are snapped to the pixel grid (`scale` = the display's) so they stay crisp at any zoom.
+private struct BarSeriesShape: Shape {
+    enum Side {
+        case full, upper, lower
+
+        /// One gradient over the side's whole extent, base to tip: a bar's top is as strong as its
+        /// height has earned. Resolved against the chart's frame, as the bars are.
+        func ink(_ color: Color) -> LinearGradient {
+            let colors = [Ink(color).fill.color.opacity(0.35), color.opacity(0.95)]
+            switch self {
+            case .full:  return LinearGradient(colors: colors, startPoint: .bottom, endPoint: .top)
+            case .upper: return LinearGradient(colors: colors, startPoint: .center, endPoint: .top)
+            case .lower: return LinearGradient(colors: colors, startPoint: .center, endPoint: .bottom)
+            }
+        }
     }
-    // One gradient over the whole extent: a bar's top is as strong as its height has earned.
-    let ink = Ink(color).fill.color
-    ctx.fill(bars, with: .linearGradient(
-        Gradient(colors: [ink.opacity(0.35), color.opacity(0.95)]),
-        startPoint: CGPoint(x: 0, y: baseline), endPoint: CGPoint(x: 0, y: baseline + extent)))
+
+    let values: [Double]
+    let top: Double
+    let side: Side
+    let scale: CGFloat
+
+    /// The middle line a mirrored chart's halves share, on whole points.
+    static func midline(_ height: CGFloat) -> CGFloat { (height / 2).rounded() }
+
+    func path(in rect: CGRect) -> Path {
+        var bars = Path()
+        let width = rect.width, height = rect.height
+        guard top > 0, width > 0, height > 0, !values.isEmpty, scale > 0 else { return bars }
+        // `baseline` is where bars stand; `extent` how far they may grow (negative = upward).
+        let baseline: CGFloat, extent: CGFloat
+        switch side {
+        case .full:
+            baseline = height; extent = -height
+        case .upper:
+            let mid = Self.midline(height); baseline = mid; extent = -(mid - 1)
+        case .lower:
+            let mid = Self.midline(height); baseline = mid; extent = height - mid - 1
+        }
+        func snap(_ v: CGFloat) -> CGFloat { (v * scale).rounded() / scale }
+        let (bar, pitch) = BarPitch.snapped(scale: scale)
+        let shown = values.suffix(BarPitch.fitting(width: width, scale: scale))
+        let minHeight = 1 / scale
+        for (k, v) in shown.reversed().enumerated() where v.isFinite {
+            let x = snap(width - bar - CGFloat(k) * pitch)
+            let h = max(minHeight, snap(CGFloat(min(1, max(0, v / top))) * abs(extent)))
+            let y = extent < 0 ? baseline - h : baseline
+            bars.addRect(CGRect(x: rect.minX + x, y: rect.minY + y, width: bar, height: h))
+        }
+        return bars
+    }
+}
+
+/// The hairline a mirrored chart's halves meet on.
+private struct MidlineShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let y = rect.minY + BarSeriesShape.midline(rect.height)
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: y)); p.addLine(to: CGPoint(x: rect.maxX, y: y))
+        return p
+    }
 }
 
 /// One series, filled, in its own well. A utilisation series reads on 0…1 (`ceiling` 1); a rate
@@ -1288,12 +1353,8 @@ struct WellChart: View {
                         .padding(.horizontal, Space.tight)
                         .padding(.top, Space.hair)
                     }
-                    Canvas(opaque: false, rendersAsynchronously: false) { ctx, size in
-                        guard size.width > 0, size.height > 0 else { return }
-                        drawBarSeries(ctx, values: shown, color: color, top: top,
-                                      baseline: size.height, extent: -size.height, width: size.width,
-                                      scale: displayScale)
-                    }
+                    BarSeriesShape(values: shown, top: top, side: .full, scale: displayScale)
+                        .fill(BarSeriesShape.Side.full.ink(color))
                 }
             }
         }
@@ -1328,16 +1389,12 @@ struct MirroredWellChart: View {
                 .font(Theme.font(.caption))
                 .lineLimit(1).minimumScaleFactor(0.8)
                 ChartWell(guides: false) {
-                    Canvas(opaque: false, rendersAsynchronously: false) { ctx, size in
-                        guard size.width > 0, size.height > 0 else { return }
-                        let mid = (size.height / 2).rounded()
-                        var axis = Path()
-                        axis.move(to: CGPoint(x: 0, y: mid)); axis.addLine(to: CGPoint(x: size.width, y: mid))
-                        ctx.stroke(axis, with: .color(Color.white.opacity(0.10)), lineWidth: 1 / displayScale)
-                        drawBarSeries(ctx, values: upShown, color: upColor, top: upPeak,
-                                      baseline: mid, extent: -(mid - 1), width: size.width, scale: displayScale)
-                        drawBarSeries(ctx, values: downShown, color: downColor, top: downPeak,
-                                      baseline: mid, extent: size.height - mid - 1, width: size.width, scale: displayScale)
+                    ZStack {
+                        MidlineShape().stroke(Color.white.opacity(0.10), lineWidth: 1 / displayScale)
+                        BarSeriesShape(values: upShown, top: upPeak, side: .upper, scale: displayScale)
+                            .fill(BarSeriesShape.Side.upper.ink(upColor))
+                        BarSeriesShape(values: downShown, top: downPeak, side: .lower, scale: displayScale)
+                            .fill(BarSeriesShape.Side.lower.ink(downColor))
                     }
                 }
             }

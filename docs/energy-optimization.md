@@ -2,7 +2,7 @@
 
 > **Status:** v2 — senior review incorporated (verdict: GO with required changes). Ready to
 > implement in the sequenced order of §5.
-> **Author:** Kennt Kim / Calida Lab · **Created:** 2026-07-14 · **Updated:** 2026-07-14
+> **Author:** Kennt Kim / Calida Lab · **Created:** 2026-07-14 · **Updated:** 2026-12-15
 > Fixes the "SiliconScope is a power hog" reports (issue #28, and a stable-macOS Activity Monitor
 > reading of **Energy Impact 836 / 12-hr power 549 — ~200× iStat Menus' 4**). The cost is **UI
 > rendering + always-on redraw/enumeration**, *not* the data layer. This doc pins each cause to
@@ -242,6 +242,35 @@ the chart subviews. This attacks the 579 directly.
 - **Not** granular `@Observable` splitting: `snapshot` is one property replaced wholesale and
   essentially every live series changes each tick, so splitting observation spares only truly-static
   views (chip name), already cheap. (Confirmed by review.)
+
+## 4c. Canvas timer pile-up — idle CPU that grows with uptime (found 2026-12-15)
+
+**Symptom.** Idle CPU and memory climb for as long as the app runs (8 % after a restart, 15 % after
+days). v4.9.5 after 4.5 days: RSS 2.7 GB, footprint 1.2 GB (Malloc Small), **287,636 live
+`dispatch_source_t`**, growing ~0.7/s. Every timer the app arms then pays for a libdispatch timer
+heap that size, so CPU grows with it.
+
+**Root cause (evidence, not guess).** MallocStackLogging: every growing source is armed by
+`RB::SurfacePool::collect(bool) → dispatch_after` (SwiftUI's RenderBox). Closing the dashboard
+frees them; only a window on a 2x display leaks (1x DELL: none). Minimal repro (NSHostingView, one
+changing view, slope of `heap -s | grep dispatch_source_t` every 15 s):
+
+| What changes every tick | Leak /s |
+|---|---|
+| `Canvas`, bars over 300 pt (≥ ~512 px drawn) | 0.95 |
+| `Canvas`, bars over 200 pt | 0 |
+| `Canvas`, 200 separate fills over 500 pt | 0.92 |
+| `Canvas(rendersAsynchronously: true)`, 300 pt | 0.98 |
+| the same bars as a `Shape`, solid or gradient | **0** |
+
+Gradient, clip shapes, the guide Canvas, label `Text` and `minimumScaleFactor` are irrelevant.
+It is the drawn width of a Canvas that changes every tick: one SurfacePool timer per redraw is
+never released. An Apple RenderBox bug (macOS 27.2) — we avoid it rather than wait on it.
+
+**Fix.** `WellChart`, `MirroredWellChart`, `Sparkline` and the well guides are `Shape`s
+(`BarSeriesShape`, `MidlineShape`, `SparkTraceShape`, `GuideLines` in `Theme.swift`). Same
+geometry, same pixel snapping, same gradients. Dashboard on Retina after the fix: slope −0.12/s
+(flat). **Rule: no `Canvas` for anything redrawn every tick.**
 
 ## 4b. Not the cause (so nobody re-chases it)
 
