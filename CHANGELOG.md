@@ -1,5 +1,21 @@
 # Changelog
 
+## v4.9.6 — 2026-12-15
+
+**SiliconScope no longer grows heavier the longer it runs.** On a Retina display, each chart
+wider than about 250 points left one of the system's render timers behind every time it redrew,
+once a second. After four and a half days the dashboard held 287,000 of them and 1.2 GB of
+memory, and idle CPU had crept from about 8 % after a restart to about 15 %, because every timer
+the app set paid for the pile. It comes from SwiftUI's `Canvas`; the charts are now drawn as
+shapes, which leave nothing behind, and look the same. A window on a non-Retina display was not
+affected.
+
+**Updates install themselves.** SiliconScope downloads an update in the background and installs
+it the next time you quit it. It does not relaunch on its own: a monitor that restarts loses its
+charts. "Automatically install updates" in Settings turns it off.
+
+Agents unchanged: Mac **1.4.5**, Linux **1.5.3**.
+
 ## v4.9.5 — 2026-12-11
 
 **The Mac agent no longer stops answering after a while.** Its sample loop never let go of the
