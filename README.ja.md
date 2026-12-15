@@ -10,7 +10,7 @@
 
 [![#2 Swift Repository Of The Day](https://trendshift.io/api/badge/trendshift/repositories/57307/daily?language=Swift)](https://trendshift.io/repositories/57307)
 
-> **同じ開発者の新しいアプリ — [SpectaShell](https://www.calidalab.ai/spectashell/)：** AI エージェントのためのターミナルと SSH クライアントを一つにしたアプリです（Mac・iPad・iPhone）。シェルは元のマシンで動き続け、Claude Code があなたを必要とするとロック画面に通知が届きます。無料ベータ — [Mac 版ダウンロード](https://www.calidalab.ai/spectashell/download/SpectaShell.dmg) · [TestFlight](https://testflight.apple.com/join/wMgwwcKb) · [GitHub のソース](https://github.com/kennss/spectashell)
+> **同じ開発者の新しいアプリ — [SpectaShell](https://www.calidalab.ai/spectashell/)：** AI エージェントのためのターミナルと SSH クライアントを一つにしたアプリです（Mac・iPad・iPhone）。シェルは元のマシンで動き続け、Claude Code があなたを必要とするとロック画面に通知が届きます。無料ベータ — [Mac 版ダウンロード](https://github.com/kennss/spectashell/releases/latest/download/SpectaShell.dmg) · [TestFlight](https://testflight.apple.com/join/wMgwwcKb) · [GitHub のソース](https://github.com/kennss/spectashell)
 
 **sudo なしで動く Apple Silicon 用のシステムモニター**です。ネイティブ SwiftUI のダッシュボード**と**、メニューバー項目一式を備えています。Activity Monitor やターミナル系のモニターでは見えない **ANE（Neural Engine）**・**Media Engine**・**メモリ帯域幅**も、CPU や GPU と同じ扱いで常に表示します。
 

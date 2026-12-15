@@ -10,7 +10,7 @@
 
 [![#2 Swift Repository Of The Day](https://trendshift.io/api/badge/trendshift/repositories/57307/daily?language=Swift)](https://trendshift.io/repositories/57307)
 
-> **同一位開發者的新作 — [SpectaShell](https://www.calidalab.ai/spectashell/)：** 為 AI 代理打造的終端機，同時也是 SSH 用戶端，一個 App 涵蓋 Mac、iPad 和 iPhone。Shell 會一直在原本的機器上執行；Claude Code 需要你時，鎖定畫面會通知你。免費測試版 — [Mac 下載](https://www.calidalab.ai/spectashell/download/SpectaShell.dmg) · [TestFlight](https://testflight.apple.com/join/wMgwwcKb) · [GitHub 原始碼](https://github.com/kennss/spectashell)
+> **同一位開發者的新作 — [SpectaShell](https://www.calidalab.ai/spectashell/)：** 為 AI 代理打造的終端機，同時也是 SSH 用戶端，一個 App 涵蓋 Mac、iPad 和 iPhone。Shell 會一直在原本的機器上執行；Claude Code 需要你時，鎖定畫面會通知你。免費測試版 — [Mac 下載](https://github.com/kennss/spectashell/releases/latest/download/SpectaShell.dmg) · [TestFlight](https://testflight.apple.com/join/wMgwwcKb) · [GitHub 原始碼](https://github.com/kennss/spectashell)
 
 **免 sudo 的 Apple Silicon 系統監控工具**。它同時是原生的 SwiftUI 儀表板**和**一整套選單列工具，並把活動監視器與終端機監控工具不會顯示的 **ANE（Neural Engine）**、**Media Engine** 與**記憶體頻寬**當成主要項目來追蹤。
 

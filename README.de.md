@@ -10,7 +10,7 @@
 
 [![#2 Swift Repository Of The Day](https://trendshift.io/api/badge/trendshift/repositories/57307/daily?language=Swift)](https://trendshift.io/repositories/57307)
 
-> **Neu vom selben Entwickler — [SpectaShell](https://www.calidalab.ai/spectashell/):** das Terminal für KI-Agenten und der SSH-Client in einer App, für Mac, iPad und iPhone. Deine Shells laufen auf ihrem Rechner weiter; wenn Claude Code dich braucht, zeigt es dein Sperrbildschirm. Kostenlose Beta — [Mac-Download](https://www.calidalab.ai/spectashell/download/SpectaShell.dmg) · [TestFlight](https://testflight.apple.com/join/wMgwwcKb) · [Quellcode auf GitHub](https://github.com/kennss/spectashell)
+> **Neu vom selben Entwickler — [SpectaShell](https://www.calidalab.ai/spectashell/):** das Terminal für KI-Agenten und der SSH-Client in einer App, für Mac, iPad und iPhone. Deine Shells laufen auf ihrem Rechner weiter; wenn Claude Code dich braucht, zeigt es dein Sperrbildschirm. Kostenlose Beta — [Mac-Download](https://github.com/kennss/spectashell/releases/latest/download/SpectaShell.dmg) · [TestFlight](https://testflight.apple.com/join/wMgwwcKb) · [Quellcode auf GitHub](https://github.com/kennss/spectashell)
 
 **Ein Systemmonitor für Apple Silicon, der ohne sudo auskommt**: ein natives SwiftUI-Dashboard
 **und** eine vollständige Menüleisten-Suite. Er erfasst auch das, was weder die Aktivitätsanzeige

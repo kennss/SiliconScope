@@ -10,7 +10,7 @@
 
 [![#2 Swift Repository Of The Day](https://trendshift.io/api/badge/trendshift/repositories/57307/daily?language=Swift)](https://trendshift.io/repositories/57307)
 
-> **같은 개발자의 새 앱 — [SpectaShell](https://www.calidalab.ai/ko/spectashell/):** AI 에이전트를 위한 터미널과 SSH 클라이언트를 한 앱에 담았습니다(Mac·iPad·iPhone). 셸은 원래 기계에서 계속 돌아가고, Claude Code가 나를 찾으면 잠금 화면에 알림이 뜹니다. 무료 베타 — [Mac 다운로드](https://www.calidalab.ai/spectashell/download/SpectaShell.dmg) · [TestFlight](https://testflight.apple.com/join/wMgwwcKb) · [GitHub 소스](https://github.com/kennss/spectashell)
+> **같은 개발자의 새 앱 — [SpectaShell](https://www.calidalab.ai/ko/spectashell/):** AI 에이전트를 위한 터미널과 SSH 클라이언트를 한 앱에 담았습니다(Mac·iPad·iPhone). 셸은 원래 기계에서 계속 돌아가고, Claude Code가 나를 찾으면 잠금 화면에 알림이 뜹니다. 무료 베타 — [Mac 다운로드](https://github.com/kennss/spectashell/releases/latest/download/SpectaShell.dmg) · [TestFlight](https://testflight.apple.com/join/wMgwwcKb) · [GitHub 소스](https://github.com/kennss/spectashell)
 
 **sudo 없이 돌아가는 Apple Silicon 시스템 모니터**입니다. 네이티브 SwiftUI 대시보드와 메뉴바
 아이템 한 벌로 구성되며, Activity Monitor나 터미널 모니터에서는 볼 수 없는 **ANE(Neural Engine)**,

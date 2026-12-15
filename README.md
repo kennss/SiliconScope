@@ -10,7 +10,7 @@
 
 [![#2 Swift Repository Of The Day](https://trendshift.io/api/badge/trendshift/repositories/57307/daily?language=Swift)](https://trendshift.io/repositories/57307)
 
-> **New from the same developer — [SpectaShell](https://www.calidalab.ai/spectashell/):** the terminal for AI agents and the SSH client, in one app for Mac, iPad and iPhone. Your shells keep running on their machine; when Claude Code needs you, your lock screen says so. Free beta — [Mac download](https://www.calidalab.ai/spectashell/download/SpectaShell.dmg) · [TestFlight](https://testflight.apple.com/join/wMgwwcKb) · [Source on GitHub](https://github.com/kennss/spectashell)
+> **New from the same developer — [SpectaShell](https://www.calidalab.ai/spectashell/):** the terminal for AI agents and the SSH client, in one app for Mac, iPad and iPhone. Your shells keep running on their machine; when Claude Code needs you, your lock screen says so. Free beta — [Mac download](https://github.com/kennss/spectashell/releases/latest/download/SpectaShell.dmg) · [TestFlight](https://testflight.apple.com/join/wMgwwcKb) · [Source on GitHub](https://github.com/kennss/spectashell)
 
 A **sudoless Apple Silicon system monitor** — a native SwiftUI dashboard **and** a full
 menu-bar suite — with first-class **ANE (Neural Engine)**, **Media Engine**, and
