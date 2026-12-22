@@ -1,7 +1,7 @@
 //
 //  File:      SiliconScopeApp.swift
 //  Created:   2026-06-08
-//  Updated:   2026-09-04
+//  Updated:   2026-12-22
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  App entry point. Declares the full dashboard Window and Settings, backed by one
 //             shared SiliconScopeMonitor. The menu-bar items are NOT scenes here — they're AppKit
@@ -37,6 +37,20 @@ private struct SettingsOpenerBridge: View {
                 openSettings()
                 NSApplication.shared.activate(ignoringOtherApps: true)
             }
+    }
+}
+
+private extension View {
+    /// In full screen, slides the title/toolbar strip away until the pointer reaches the top edge.
+    /// macOS hides only the menu bar there by default; the strip kept 52 pt, which is 7 % of the
+    /// height of an iPad mini used as a Sidecar display (#96). The API is macOS 15+, so macOS 14
+    /// keeps the system default.
+    @ViewBuilder func toolbarOnHoverInFullScreen() -> some View {
+        if #available(macOS 15.0, *) {
+            windowToolbarFullScreenVisibility(.onHover)
+        } else {
+            self
+        }
     }
 }
 
@@ -185,6 +199,7 @@ struct SiliconScopeApp: App {
                 // the status button's effectiveAppearance, which MetricBarController reads to pick
                 // menu-bar ink from the REAL menu bar background.
                 .preferredColorScheme(.dark)
+                .toolbarOnHoverInFullScreen()
                 .background(SettingsOpenerBridge())   // routes dropdown "Settings" → openSettings()
                 .onAppear {
                     // Only the window's own business lives here. Everything app-wide — the monitor
