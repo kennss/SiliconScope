@@ -1,7 +1,7 @@
 //
 //  File:      DashboardView.swift
 //  Created:   2026-06-08
-//  Updated:   2026-12-05
+//  Updated:   2026-12-22
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Full-window dashboard. Header (chip, cores, SoC power, battery), then
 //             CPU + GPU side by side, combined Memory|Bandwidth and Network|Disk cards
@@ -12,6 +12,7 @@
 //             on top of the snapshot's own data-level warnings.
 //             Any card can be hidden (DashboardCardVisibility, key "dashboard.hiddenCards");
 //             the monitor then stops measuring what only hidden cards read.
+//             Rows share the window's spare height (FillingRows): charts and lists grow with it.
 //
 import SwiftUI
 import AppKit
@@ -191,39 +192,142 @@ struct DashboardView: View {
         // shownWarnings is the DEBOUNCED set (lingers a few seconds after the condition clears) so an
         // oscillating pressure/throttle never makes the banner flicker in and out (#18).
         let visibleWarnings = shownWarnings.filter { !dismissedWarnings.contains(Self.warningKey($0)) }
-        ScrollView {
-            VStack(spacing: Space.tight) {
-                HeaderView(topology: s.topology, power: snapshot.power, battery: snapshot.battery)
+        GeometryReader { viewport in
+            ScrollView {
+                FillingRows(viewportHeight: viewport.size.height - 2 * Space.card, spacing: Space.tight) {
+                    HeaderView(topology: s.topology, power: snapshot.power, battery: snapshot.battery)
 
-                // Every card can be hidden (Settings › Dashboard, or its header's context menu). A
-                // row keeps its pairing: when one card of a pair is hidden the other takes the full
-                // width, and a row whose cards are both hidden is left out. Each card sits under
-                // the same `if` that DashboardCardVisibility.demand reads, so what is drawn and
-                // what is measured are decided by one list.
-                if cards.allHidden {
-                    Text("Every card is hidden. Show them again in Settings › Dashboard, or right-click a card's title to hide it.")
-                        .font(Theme.font(.body)).foregroundStyle(Theme.dim)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(Space.card)
-                } else if mode == .remote && !s.remoteReportsEverything {
-                    // Remote Mac on an agent that predates runtime/process reporting: only the cards
-                    // it can fill, re-paired into 3 rows. A current agent reports everything and takes
-                    // the full layout below, read-only (#56).
-                    //
-                    // The one runtime fact that DOES cross the wire is the decode rate, when a local
-                    // runtime there reports one. It gets its own strip rather than a card: this Mac's
-                    // AI Runtime card is a live poll of a runtime we can reach, and a remote agent's
-                    // last-finished-prediction is a different claim that must not borrow its frame.
-                    if let r = s.remoteTokenRate { RemoteGenerationStrip(rate: r) }
-                    if shows(.aiWorkload, .accelerators) {
+                    // Every card can be hidden (Settings › Dashboard, or its header's context menu). A
+                    // row keeps its pairing: when one card of a pair is hidden the other takes the full
+                    // width, and a row whose cards are both hidden is left out. Each card sits under
+                    // the same `if` that DashboardCardVisibility.demand reads, so what is drawn and
+                    // what is measured are decided by one list.
+                    if cards.allHidden {
+                        Text("Every card is hidden. Show them again in Settings › Dashboard, or right-click a card's title to hide it.")
+                            .font(Theme.font(.body)).foregroundStyle(Theme.dim)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(Space.card)
+                    } else if mode == .remote && !s.remoteReportsEverything {
+                        // Remote Mac on an agent that predates runtime/process reporting: only the cards
+                        // it can fill, re-paired into 3 rows. A current agent reports everything and takes
+                        // the full layout below, read-only (#56).
+                        //
+                        // The one runtime fact that DOES cross the wire is the decode rate, when a local
+                        // runtime there reports one. It gets its own strip rather than a card: this Mac's
+                        // AI Runtime card is a live poll of a runtime we can reach, and a remote agent's
+                        // last-finished-prediction is a different claim that must not borrow its frame.
+                        if let r = s.remoteTokenRate { RemoteGenerationStrip(rate: r) }
+                        if shows(.aiWorkload, .accelerators) {
+                            HStack(alignment: .top, spacing: Space.row) {
+                                if cards.isShown(.aiWorkload) {
+                                    AIWorkloadCard(snapshot: snapshot, bottleneck: s.bottleneck, ceilingGBs: s.bandwidthCeilingGBs,
+                                                   cpuThrottling: s.cpuThrottling, cpuClockDrop: s.cpuClockDropFraction,
+                                                   gpuThrottling: s.gpuThrottling, gpuClockDrop: s.gpuClockDropFraction,
+                                                   memoryRisk: s.memoryRisk, activity: s.activity,
+                                                   onInspect: nil, allowKill: false)
+                                        .hideable(.aiWorkload)
+                                }
+                                if cards.isShown(.accelerators) {
+                                    AcceleratorCard(gpu: snapshot.gpu, power: snapshot.power, bandwidth: snapshot.bandwidth, ane: snapshot.ane,
+                                                    anePeak: s.anePeakWatts, mediaPeak: s.mediaPeakGBs,
+                                                    gpuHistory: s.history.gpu, gpuMemHistory: s.history.gpuMem,
+                                                    mediaHistory: s.history.media, aneHistory: s.history.ane,
+                                                    aneActiveHistory: s.history.aneActive,
+                                                    throttling: s.gpuThrottling)
+                                        .hideable(.accelerators)
+                                }
+                            }
+                            .growing(from: Layout.Row.graphed)
+                            .fillsSpareHeight(2)
+                        }
+                        if shows(.cpu, .memoryBandwidth) {
+                            HStack(alignment: .top, spacing: Space.row) {
+                                if cards.isShown(.cpu) {
+                                    CPUCard(cpu: snapshot.cpu, topology: s.topology,
+                                            eHistory: s.history.eCPU, pHistory: s.history.pCPU,
+                                            throttling: s.cpuThrottling, clockDrop: s.cpuClockDropFraction)
+                                        .hideable(.cpu)
+                                }
+                                if cards.isShown(.memoryBandwidth) {
+                                    MemoryBandwidthCard(memory: snapshot.memory, bandwidth: snapshot.bandwidth,
+                                                        bandwidthPeak: s.bandwidthPeakGBs,
+                                                        memHistory: s.history.memory, bwHistory: s.history.bandwidth)
+                                        .hideable(.memoryBandwidth)
+                                }
+                            }
+                            .frame(minHeight: Layout.Row.dense, maxHeight: .infinity)
+                            .fillsSpareHeight(1)
+                        }
+                        // Network & Disk appears only when the agent sent throughput — an older agent
+                        // did not, and a card of zeros would say the machine was idle (#56).
+                        let showsIO = s.remoteHasIO && cards.isShown(.networkDisk)
+                        if cards.isShown(.sensors) || showsIO {
+                            HStack(alignment: .top, spacing: Space.row) {
+                                if cards.isShown(.sensors) {
+                                    SensorsCard(temperature: snapshot.temperature, thermal: snapshot.thermal,
+                                                groupHistory: s.history.sensorGroups)
+                                        .hideable(.sensors)
+                                }
+                                if showsIO {
+                                    NetworkDiskCard(network: snapshot.network, disk: snapshot.disk,
+                                                    downHistory: s.history.netDown, upHistory: s.history.netUp,
+                                                    readHistory: s.history.diskRead, writeHistory: s.history.diskWrite)
+                                        .hideable(.networkDisk)
+                                }
+                            }
+                            .frame(minHeight: Layout.Row.sensorsNarrow, maxHeight: .infinity)
+                            .fillsSpareHeight(1)
+                        }
+                    } else {
+
+                    // A remote machine's decode rate is its agent's last finished prediction — a
+                    // different claim from the AI Runtime card's live poll, so it keeps its own strip.
+                    if mode == .remote, let r = s.remoteTokenRate { RemoteGenerationStrip(rate: r) }
+
+                    // AI cockpit pair, side by side (matches the rest of the 2-column grid and
+                    // saves a stacked row of vertical space).
+                    if shows(.aiWorkload, .aiRuntime) {
                         HStack(alignment: .top, spacing: Space.row) {
                             if cards.isShown(.aiWorkload) {
-                                AIWorkloadCard(snapshot: snapshot, bottleneck: s.bottleneck, ceilingGBs: s.bandwidthCeilingGBs,
-                                               cpuThrottling: s.cpuThrottling, cpuClockDrop: s.cpuClockDropFraction,
-                                               gpuThrottling: s.gpuThrottling, gpuClockDrop: s.gpuClockDropFraction,
-                                               memoryRisk: s.memoryRisk, activity: s.activity,
-                                               onInspect: nil, allowKill: false)
+                                AIWorkloadCard(snapshot: snapshot,
+                                               bottleneck: s.bottleneck,
+                                               ceilingGBs: s.bandwidthCeilingGBs,
+                                               cpuThrottling: s.cpuThrottling,
+                                               cpuClockDrop: s.cpuClockDropFraction,
+                                               gpuThrottling: s.gpuThrottling,
+                                               gpuClockDrop: s.gpuClockDropFraction,
+                                               memoryRisk: s.memoryRisk,
+                                               activity: s.activity,
+                                               onInspect: onInspect,
+                                               allowKill: onBenchmark != nil)
                                     .hideable(.aiWorkload)
+                            }
+                            if cards.isShown(.aiRuntime) {
+                                AIRuntimeCard(runtime: snapshot.aiRuntime,
+                                              api: snapshot.runtimeAPI,
+                                              budget: snapshot.memoryBudget,
+                                              memoryRisk: s.memoryRisk,
+                                              cpuOffloadLikely: snapshot.aiCPUOffloadLikely,
+                                              likelyEngine: snapshot.likelyAIEngine,
+                                              isBenchmarking: s.isBenchmarking,
+                                              benchmark: s.benchmark,
+                                              benchmarkError: s.benchmarkError,
+                                              onBenchmark: onBenchmark ?? {},
+                                              allowBenchmark: onBenchmark != nil,
+                                              isRemote: mode == .remote)
+                                    .hideable(.aiRuntime)
+                            }
+                        }
+                        .frame(minHeight: Layout.Row.aiCockpit)
+                    }
+
+                    if shows(.cpu, .accelerators) {
+                        HStack(spacing: Space.row) {
+                            if cards.isShown(.cpu) {
+                                CPUCard(cpu: snapshot.cpu, topology: s.topology,
+                                        eHistory: s.history.eCPU, pHistory: s.history.pCPU,
+                                        throttling: s.cpuThrottling, clockDrop: s.cpuClockDropFraction)
+                                    .hideable(.cpu)
                             }
                             if cards.isShown(.accelerators) {
                                 AcceleratorCard(gpu: snapshot.gpu, power: snapshot.power, bandwidth: snapshot.bandwidth, ane: snapshot.ane,
@@ -235,152 +339,60 @@ struct DashboardView: View {
                                     .hideable(.accelerators)
                             }
                         }
-                        .frame(height: Layout.Row.graphed)
+                        // Not content-driven: the wells absorb content changes, so the card size stays put.
+                        .growing(from: Layout.Row.wells)
+                        .fillsSpareHeight(2)
                     }
-                    if shows(.cpu, .memoryBandwidth) {
+
+                    if shows(.memoryBandwidth, .networkDisk) {
                         HStack(alignment: .top, spacing: Space.row) {
-                            if cards.isShown(.cpu) {
-                                CPUCard(cpu: snapshot.cpu, topology: s.topology,
-                                        eHistory: s.history.eCPU, pHistory: s.history.pCPU,
-                                        throttling: s.cpuThrottling, clockDrop: s.cpuClockDropFraction)
-                                    .hideable(.cpu)
-                            }
                             if cards.isShown(.memoryBandwidth) {
                                 MemoryBandwidthCard(memory: snapshot.memory, bandwidth: snapshot.bandwidth,
                                                     bandwidthPeak: s.bandwidthPeakGBs,
                                                     memHistory: s.history.memory, bwHistory: s.history.bandwidth)
                                     .hideable(.memoryBandwidth)
                             }
-                        }
-                        .frame(minHeight: Layout.Row.dense)
-                    }
-                    // Network & Disk appears only when the agent sent throughput — an older agent
-                    // did not, and a card of zeros would say the machine was idle (#56).
-                    let showsIO = s.remoteHasIO && cards.isShown(.networkDisk)
-                    if cards.isShown(.sensors) || showsIO {
-                        HStack(alignment: .top, spacing: Space.row) {
-                            if cards.isShown(.sensors) {
-                                SensorsCard(temperature: snapshot.temperature, thermal: snapshot.thermal,
-                                            groupHistory: s.history.sensorGroups)
-                                    .hideable(.sensors)
-                            }
-                            if showsIO {
+                            if cards.isShown(.networkDisk) {
                                 NetworkDiskCard(network: snapshot.network, disk: snapshot.disk,
                                                 downHistory: s.history.netDown, upHistory: s.history.netUp,
                                                 readHistory: s.history.diskRead, writeHistory: s.history.diskWrite)
                                     .hideable(.networkDisk)
                             }
                         }
-                        .frame(minHeight: Layout.Row.sensorsNarrow)
+                        // minHeight, no ideal height: both cards here are graphless — their trends live
+                        // INSIDE the sections, so unlike the CPU/GPU fill-graph row above their natural
+                        // height comes from the content. The dense Memory column's intrinsic height (~188pt, a
+                        // constant row set) can exceed a fixed 176 by a few points under some macOS versions'
+                        // text metrics and spill into the CPU card (#25, a re-run of #23). Growing to fit the
+                        // content makes the overflow structurally impossible — same pattern as the row-1 pair.
+                        // It takes the smallest share of spare height: only its charts can use it.
+                        .frame(minHeight: Layout.Row.dense, maxHeight: .infinity)
+                        .fillsSpareHeight(1)
                     }
-                } else {
 
-                // A remote machine's decode rate is its agent's last finished prediction — a
-                // different claim from the AI Runtime card's live poll, so it keeps its own strip.
-                if mode == .remote, let r = s.remoteTokenRate { RemoteGenerationStrip(rate: r) }
-
-                // AI cockpit pair, side by side (matches the rest of the 2-column grid and
-                // saves a stacked row of vertical space).
-                if shows(.aiWorkload, .aiRuntime) {
-                    HStack(alignment: .top, spacing: Space.row) {
-                        if cards.isShown(.aiWorkload) {
-                            AIWorkloadCard(snapshot: snapshot,
-                                           bottleneck: s.bottleneck,
-                                           ceilingGBs: s.bandwidthCeilingGBs,
-                                           cpuThrottling: s.cpuThrottling,
-                                           cpuClockDrop: s.cpuClockDropFraction,
-                                           gpuThrottling: s.gpuThrottling,
-                                           gpuClockDrop: s.gpuClockDropFraction,
-                                           memoryRisk: s.memoryRisk,
-                                           activity: s.activity,
-                                           onInspect: onInspect,
-                                           allowKill: onBenchmark != nil)
-                                .hideable(.aiWorkload)
+                    if shows(.sensors, .processes) {
+                        HStack(spacing: Space.row) {
+                            if cards.isShown(.sensors) {
+                                SensorsCard(temperature: snapshot.temperature, thermal: snapshot.thermal,
+                                            groupHistory: s.history.sensorGroups)
+                                    .hideable(.sensors)
+                            }
+                            if cards.isShown(.processes) {
+                                ProcessCard(processes: snapshot.processes, allowKill: onBenchmark != nil, onInspect: onInspect,
+                                            note: mode == .remote ? "top processes on that machine" : nil)
+                                    .hideable(.processes)
+                            }
                         }
-                        if cards.isShown(.aiRuntime) {
-                            AIRuntimeCard(runtime: snapshot.aiRuntime,
-                                          api: snapshot.runtimeAPI,
-                                          budget: snapshot.memoryBudget,
-                                          memoryRisk: s.memoryRisk,
-                                          cpuOffloadLikely: snapshot.aiCPUOffloadLikely,
-                                          likelyEngine: snapshot.likelyAIEngine,
-                                          isBenchmarking: s.isBenchmarking,
-                                          benchmark: s.benchmark,
-                                          benchmarkError: s.benchmarkError,
-                                          onBenchmark: onBenchmark ?? {},
-                                          allowBenchmark: onBenchmark != nil,
-                                          isRemote: mode == .remote)
-                                .hideable(.aiRuntime)
-                        }
+                        // An explicit resting height, not a bare minHeight: the Processes card scrolls its
+                        // list INTERNALLY, and measured without one the whole list would expand and
+                        // balloon the page.
+                        .growing(from: Layout.Row.scrolling)
+                        .fillsSpareHeight(2)
                     }
-                    .frame(minHeight: Layout.Row.aiCockpit)
-                }
-
-                if shows(.cpu, .accelerators) {
-                    HStack(spacing: Space.row) {
-                        if cards.isShown(.cpu) {
-                            CPUCard(cpu: snapshot.cpu, topology: s.topology,
-                                    eHistory: s.history.eCPU, pHistory: s.history.pCPU,
-                                    throttling: s.cpuThrottling, clockDrop: s.cpuClockDropFraction)
-                                .hideable(.cpu)
-                        }
-                        if cards.isShown(.accelerators) {
-                            AcceleratorCard(gpu: snapshot.gpu, power: snapshot.power, bandwidth: snapshot.bandwidth, ane: snapshot.ane,
-                                            anePeak: s.anePeakWatts, mediaPeak: s.mediaPeakGBs,
-                                            gpuHistory: s.history.gpu, gpuMemHistory: s.history.gpuMem,
-                                            mediaHistory: s.history.media, aneHistory: s.history.ane,
-                                            aneActiveHistory: s.history.aneActive,
-                                            throttling: s.gpuThrottling)
-                                .hideable(.accelerators)
-                        }
                     }
-                    .frame(height: Layout.Row.wells)   // fixed: the wells absorb content changes so the card size stays put
                 }
-
-                if shows(.memoryBandwidth, .networkDisk) {
-                    HStack(alignment: .top, spacing: Space.row) {
-                        if cards.isShown(.memoryBandwidth) {
-                            MemoryBandwidthCard(memory: snapshot.memory, bandwidth: snapshot.bandwidth,
-                                                bandwidthPeak: s.bandwidthPeakGBs,
-                                                memHistory: s.history.memory, bwHistory: s.history.bandwidth)
-                                .hideable(.memoryBandwidth)
-                        }
-                        if cards.isShown(.networkDisk) {
-                            NetworkDiskCard(network: snapshot.network, disk: snapshot.disk,
-                                            downHistory: s.history.netDown, upHistory: s.history.netUp,
-                                            readHistory: s.history.diskRead, writeHistory: s.history.diskWrite)
-                                .hideable(.networkDisk)
-                        }
-                    }
-                    // minHeight (not fixed height): both cards here are graphless — their trends live
-                    // INSIDE the sections (Spacer-pinned), so unlike the CPU/GPU fill-graph row above they
-                    // don't need a bounded height. The dense Memory column's intrinsic height (~188pt, a
-                    // constant row set) can exceed a fixed 176 by a few points under some macOS versions'
-                    // text metrics and spill into the CPU card (#25, a re-run of #23). Growing to fit the
-                    // content makes the overflow structurally impossible — same pattern as the row-1 pair.
-                    .frame(minHeight: Layout.Row.dense)
-                }
-
-                if shows(.sensors, .processes) {
-                    HStack(spacing: Space.row) {
-                        if cards.isShown(.sensors) {
-                            SensorsCard(temperature: snapshot.temperature, thermal: snapshot.thermal,
-                                        groupHistory: s.history.sensorGroups)
-                                .hideable(.sensors)
-                        }
-                        if cards.isShown(.processes) {
-                            ProcessCard(processes: snapshot.processes, allowKill: onBenchmark != nil, onInspect: onInspect,
-                                        note: mode == .remote ? "top processes on that machine" : nil)
-                                .hideable(.processes)
-                        }
-                    }
-                    // FIXED height (not minHeight): the Processes card scrolls its list INTERNALLY, so it
-                    // needs a bounded height — minHeight lets the whole list expand and balloons the window.
-                    .frame(height: Layout.Row.scrolling)
-                }
-                }
+                .padding(Space.card)
             }
-            .padding(Space.card)
         }
         .background(Theme.bg)
         .foregroundStyle(Theme.text)
@@ -1191,7 +1203,7 @@ private struct MemoryBandwidthCard: View {
                 KV(key: "Other", value: bandwidth.laneText(bandwidth.otherGBs))
             }
             .help(bandwidth.hasRequestorSplit ? "" : BandwidthSample.noSplitNote)
-            Spacer(minLength: 4)
+            Color.clear.frame(height: Space.tight)
             // #20: the dense Memory column has no room for its own trend, so the memory-used trend
             // shares this (sparser) column's spare space, under bandwidth-over-time. Bandwidth
             // moves tick to tick, on the same observed-peak scale as the Total bar above; memory in
@@ -1201,11 +1213,11 @@ private struct MemoryBandwidthCard: View {
             VStack(alignment: .leading, spacing: Space.card) {
                 WellChart(values: bwHistory, color: Self.bandwidthColor, label: "BW",
                           ceiling: max(bandwidthPeak, 1))
-                    .frame(height: Layout.Meter.wellCompact)
+                    .growing(from: Layout.Meter.wellCompact)
                 WellChart(values: memHistory, color: Self.memoryTrendColor, label: "Mem",
                           value: String(format: "%.0f%%", memory.usedPercent),
                           ceiling: max(memory.totalGB, 1))
-                    .frame(height: Layout.Meter.wellCompact)
+                    .growing(from: Layout.Meter.wellCompact)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -1229,28 +1241,41 @@ private struct NetworkDiskCard: View {
 
     var body: some View {
         Card(title: "Network & Disk") {
-            HStack(alignment: .top, spacing: Space.card) {
-                networkSection.frame(maxWidth: .infinity, alignment: .leading)
-                Divider().overlay(Theme.border)
-                diskSection.frame(maxWidth: .infinity, alignment: .leading)
+            // The charts share one row under both columns' readings, so they start level and are the
+            // same height however many rows either column has (an opened address, the SSD details).
+            VStack(spacing: Space.tight) {
+                columns(networkReadings, diskReadings)
+                // Upload / write above, download / read below one baseline: the same sides and
+                // colours in both, each half against its own printed peak.
+                columns(
+                    MirroredWellChart(up: upHistory, down: downHistory, upColor: upColor, downColor: downColor),
+                    MirroredWellChart(up: writeHistory, down: readHistory, upColor: upColor, downColor: downColor)
+                )
+                .growing(from: Layout.Meter.mirrored)
             }
+            // One rule down both rows. A Divider is vertical only inside an HStack.
+            .overlay { HStack { Divider().overlay(Theme.border) } }
         }
     }
 
-    private var networkSection: some View {
+    /// Two equal columns, with room for the rule between them.
+    private func columns(_ left: some View, _ right: some View) -> some View {
+        HStack(alignment: .top, spacing: 2 * Space.card + Layout.hairline) {
+            left.frame(maxWidth: .infinity, alignment: .leading)
+            right.frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var networkReadings: some View {
         VStack(alignment: .leading, spacing: Space.hair) {
             SubLabel("Network", menuBarPin: menuBarItems.pin(.network))
             KV(key: "↓ Download", value: formatRate(network.downloadBytesPerSec), valueColor: downColor)
             KV(key: "↑ Upload", value: formatRate(network.uploadBytesPerSec), valueColor: upColor)
             NetworkAddressesView(network: network)
-            Spacer(minLength: 4)
-            // Upload above, download below one baseline, each against its own printed peak.
-            MirroredWellChart(up: upHistory, down: downHistory, upColor: upColor, downColor: downColor)
-                .frame(height: Layout.Meter.mirrored)
         }
     }
 
-    private var diskSection: some View {
+    private var diskReadings: some View {
         VStack(alignment: .leading, spacing: Space.hair) {
             SubLabel("Disk", menuBarPin: menuBarItems.pin(.disk))
             KV(key: "Read", value: formatRate(disk.readBytesPerSec), valueColor: downColor)
@@ -1263,10 +1288,6 @@ private struct NetworkDiskCard: View {
                 detail: formatBytesOfTotal(disk.totalBytes - disk.freeBytes, disk.totalBytes),
                 encoding: .state)
             SSDDetailsDisclosure(disk: disk, readColor: downColor, writeColor: upColor)
-            Spacer(minLength: 4)
-            // Write above, read below — the same sides and colours as upload and download.
-            MirroredWellChart(up: writeHistory, down: readHistory, upColor: upColor, downColor: downColor)
-                .frame(height: Layout.Meter.mirrored)
         }
     }
 }

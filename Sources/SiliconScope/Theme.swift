@@ -1,7 +1,7 @@
 //
 //  File:      Theme.swift
 //  Created:   2026-06-08
-//  Updated:   2026-12-15
+//  Updated:   2026-12-22
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Shared visual language and reusable UI atoms (Card, Bar, KV, Sparkline, the
 //             WellChart / MirroredWellChart bar charts, PopoverButtonStyle), plus the Layout
@@ -535,13 +535,14 @@ enum Icon {
 /// #23/#25/#16 were introduced.
 enum Layout {
 
-    /// Dashboard grid row heights (`DashboardView`).
+    /// Dashboard grid row heights (`DashboardView`). On the dashboard these are resting heights:
+    /// a window with height to spare grows its rows from here (`FillingRows`), never below.
     enum Row {
         /// AI cockpit pair — **minHeight**. Content-driven, both cards are short.
         static var aiCockpit: CGFloat { UIScale.scaled(108) }
         /// SensorsCard in the narrow/remote variant — **minHeight**.
         static var sensorsNarrow: CGFloat { UIScale.scaled(120) }
-        /// CPU + Accelerator — **fixed height**. Both cards carry a fill-graph that absorbs
+        /// CPU + Accelerator — **explicit height, not content-driven**. Both cards carry a fill-graph that absorbs
         /// content changes by shrinking/growing, so the card size stays put (#24).
         static var graphed: CGFloat { UIScale.scaled(166) }
         /// CPU + Accelerator — about 80 % of `graphed`: the readings live in the wells' label
@@ -554,8 +555,8 @@ enum Layout {
         /// Growing to fit makes the overflow structurally impossible.
         /// **This is the row that bounds the zoom ceiling** (docs/design-system.md §7 Q1).
         static var dense: CGFloat { UIScale.scaled(176) }
-        /// Sensors + Processes — **fixed height**. ProcessCard scrolls its list internally, so it
-        /// needs a bounded height; minHeight lets the whole list expand and balloons the window.
+        /// Sensors + Processes — **explicit height**. ProcessCard scrolls its list internally, so it
+        /// needs a bounded height; a bare minHeight lets the whole list expand and balloons the window.
         static var scrolling: CGFloat { UIScale.scaled(196) }
     }
 
