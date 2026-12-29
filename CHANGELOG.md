@@ -1,5 +1,19 @@
 # Changelog
 
+## v4.9.7 — 2026-12-29
+
+**Full screen gives the whole display to the dashboard.** The title bar now slides away along with
+the menu bar, and comes back when the pointer reaches the top edge. It used to stay, which cost
+the most on a small display such as an iPad used as a second screen. This needs macOS 15 or
+later; on macOS 14 the title bar stays (#96).
+
+**Cards fill a tall window.** Height that used to be left blank under the cards now goes to them:
+the charts get taller and the process list shows more rows. No card gets shorter than it was, and
+when they do not all fit, the window still scrolls. The Network and Disk charts now start level,
+whatever is listed above them.
+
+Agents unchanged: Mac **1.4.5**, Linux **1.5.3**.
+
 ## v4.9.6 — 2026-12-15
 
 **SiliconScope no longer grows heavier the longer it runs.** On a Retina display, each chart
