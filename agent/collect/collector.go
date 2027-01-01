@@ -3,7 +3,7 @@
 //
 //  File:      collector.go
 //  Created:   2026-10-19
-//  Updated:   2026-10-21
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  The Collector: one sample of the machine, and what it remembers between samples. The
 //             NVIDIA GPU readers (nvidia-smi) and the Ollama reader live here too, moved from the
@@ -82,6 +82,7 @@ func (c *Collector) Collect(ctx context.Context) MachineMetrics {
 		Disks:        append(readDisks(), c.readNetworkDisks(ctx)...),
 		LLM:          c.readLLM(ctx),
 		ComfyUI:      c.readComfyUI(ctx),
+		Thermal:      readThermal(hwmonRoot),
 	}
 }
 
@@ -292,4 +293,3 @@ func splitCSV(line string) []string {
 func atoi(s string) int         { v, _ := strconv.Atoi(strings.TrimSpace(s)); return v }
 func atof(s string) float64     { v, _ := strconv.ParseFloat(strings.TrimSpace(s), 64); return v }
 func mibToBytes(s string) int64 { return int64(atof(s)) * 1024 * 1024 }
-func round1(f float64) float64  { return float64(int64(f*10+0.5)) / 10 }

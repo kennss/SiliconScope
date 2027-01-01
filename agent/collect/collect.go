@@ -1,7 +1,7 @@
 //
 //  File:      collect.go
 //  Created:   2026-10-19
-//  Updated:   2026-10-19
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Package collect reads one machine's metrics — CPU, memory, disks, NVIDIA GPUs and the
 //             processes on each card, Docker containers, the local LLM runtime and a ComfyUI queue —
@@ -41,3 +41,6 @@ type Options struct {
 	// Linux only.
 	NetworkMounts bool
 }
+
+// round1 rounds a reading to one decimal.
+func round1(f float64) float64 { return float64(int64(f*10+0.5)) / 10 }

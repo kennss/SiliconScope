@@ -1,7 +1,7 @@
 //
 //  File:      types.go
 //  Created:   2026-10-19
-//  Updated:   2026-10-21
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  The MachineMetrics wire schema: what one sample says about a machine. SiliconScope's
 //             viewer decodes this JSON (MachineMetrics.swift); the Mac agent emits the same shape.
@@ -31,6 +31,29 @@ type MachineMetrics struct {
 	Containers *[]Container `json:"containers,omitempty"`
 	// A ComfyUI server seen on the host, and its queue. Absent when none is running.
 	ComfyUI *ComfyUI `json:"comfyui,omitempty"`
+	// Processor and memory-module temperatures. Absent when the kernel exposes none (a VM, Windows).
+	Thermal *Thermal `json:"thermal,omitempty"`
+}
+
+// Thermal is the machine's own temperatures in °C; each GPU carries its own. CPUCelsius is the whole
+// package, CPUMaxCelsius the hottest of the package and its cores or dies.
+type Thermal struct {
+	CPUCelsius    *float64      `json:"cpuCelsius,omitempty"`
+	CPUMaxCelsius *float64      `json:"cpuMaxCelsius,omitempty"`
+	Sensors       []SensorGroup `json:"sensors"`
+}
+
+// SensorGroup is every sensor of one kind. Category is "CPU" or "Memory".
+type SensorGroup struct {
+	Category string   `json:"category"`
+	Sensors  []Sensor `json:"sensors"`
+}
+
+// Sensor is one reading: where it came from ("coretemp/temp1") and what to call it ("Core 0").
+type Sensor struct {
+	RawName string  `json:"rawName"`
+	Name    string  `json:"name"`
+	Celsius float64 `json:"celsius"`
 }
 
 // Container is one running Docker container. RestartCount is what makes a crash loop visible:

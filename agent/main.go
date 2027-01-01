@@ -34,7 +34,7 @@ import (
 	"github.com/kennss/SiliconScope/agent/collect"
 )
 
-const agentVersion = "1.6.0"
+const agentVersion = "1.7.0"
 
 func main() {
 	serve := flag.String("serve", "", "run an HTTPS server on this addr (e.g. :7799) exposing GET /metrics (token-protected), instead of printing one snapshot and exiting")
