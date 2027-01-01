@@ -10,8 +10,9 @@
 //             bearer-token pairing layer on top, so a manual endpoint is exactly as secure as a
 //             discovered one — only auto-discovery is skipped.
 //  Notes:     Stored as a JSON array in UserDefaults (public host:port only — the token lives in the
-//             Keychain via FleetPairingStore, keyed by `name`). `id` = "host:port" (dedup key); `name`
-//             is the display label AND the pairing key, so keep it stable/unique per machine.
+//             Keychain via FleetPairingStore, keyed by `name`). `name` is the display label AND the
+//             pairing key, so each name and each host:port is kept once: adding a machine again
+//             replaces its address.
 //             The pasted one-line handoff itself is `PairingLink`, shared with the agents.
 //
 import Foundation
@@ -37,13 +38,13 @@ public enum FleetManualStore {
         return list
     }
 
-    /// Add (replacing any entry with the same host:port). Later entries win.
+    /// Add, replacing any entry with the same name or the same host:port.
     public static func add(_ e: ManualEndpoint) {
-        save(all().filter { $0.id != e.id } + [e])
+        save(all().filter { $0.name != e.name && $0.id != e.id } + [e])
     }
 
-    public static func remove(id: String) {
-        save(all().filter { $0.id != id })
+    public static func remove(name: String) {
+        save(all().filter { $0.name != name })
     }
 
     private static func save(_ list: [ManualEndpoint]) {

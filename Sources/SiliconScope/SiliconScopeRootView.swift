@@ -70,16 +70,8 @@ struct SiliconScopeRootView: View {
                     ForEach(fleet.entries) { entry in
                         DeviceSidebarRow(
                             entry: entry,
-                            isManual: entry.id.hasPrefix("manual:"),
                             onUnpair: { fleet.poller.unpair(name: $0) },
-                            onRemove: {
-                                if entry.id.hasPrefix("manual:") {
-                                    fleet.poller.removeManual(id: String(entry.id.dropFirst("manual:".count)),
-                                                              name: entry.pairingKey)
-                                } else {
-                                    fleet.poller.removeDiscovered(name: entry.pairingKey)
-                                }
-                            },
+                            onRemove: { fleet.poller.remove(name: entry.pairingKey) },
                             onRename: {
                                 renameKey = entry.pairingKey
                                 // Seed the field with the name on screen, so renaming is an edit
@@ -185,7 +177,6 @@ struct SiliconScopeRootView: View {
 /// metric summary. Right-click to forget the pairing.
 private struct DeviceSidebarRow: View {
     let entry: FleetEntry
-    let isManual: Bool
     let onUnpair: (String) -> Void
     let onRemove: () -> Void
     let onRename: () -> Void
@@ -216,9 +207,8 @@ private struct DeviceSidebarRow: View {
             if !needsPairing {
                 Button("Forget pairing", role: .destructive) { onUnpair(entry.pairingKey) }
             }
-            // Both kinds can be removed, but they mean different things: deleting a manual entry
-            // deletes the address, while a discovered agent keeps advertising — so removing it
-            // records "don't list this one" and the sidebar offers it back (FleetHiddenStore).
+            // A machine found on the LAN keeps advertising itself, so removing one also records
+            // "don't list this one", and the sidebar offers it back (FleetHiddenStore).
             Button("Remove machine", role: .destructive) { onRemove() }
         }
     }

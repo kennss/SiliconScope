@@ -6,11 +6,12 @@
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  SwiftPM manifest for SiliconScope. Builds CIOReport (private-API C
 //             shim), SiliconScopeCore (sudoless data layer, no UI), SiliconScopeFleet (the
-//             receiving half of Fleet, for macOS and iOS), sscope-cli (verification), and the
-//             SiliconScope SwiftUI app.
+//             receiving half of Fleet) and SiliconScopeUI (the shared colours), both for macOS and
+//             iOS, sscope-cli (verification), and the SiliconScope SwiftUI app. The iPhone app is an
+//             Xcode project in ios/ that uses this package.
 //  Notes:     IOReport has no SDK stub, so the final binary links with
 //             -undefined dynamic_lookup; symbols resolve at runtime via dyld.
-//             Only SiliconScopeFleet builds for iOS. iOS 15 is the floor so that a retired
+//             Only SiliconScopeFleet and SiliconScopeUI build for iOS. iOS 15 is the floor so that a retired
 //             iPhone 6s can serve as a monitor; everything else here is macOS only.
 //
 import PackageDescription
@@ -21,6 +22,7 @@ let package = Package(
     products: [
         .library(name: "SiliconScopeCore", targets: ["SiliconScopeCore"]),
         .library(name: "SiliconScopeFleet", targets: ["SiliconScopeFleet"]),
+        .library(name: "SiliconScopeUI", targets: ["SiliconScopeUI"]),
         .executable(name: "sscope-cli", targets: ["sscope-cli"]),
         .executable(name: "sscope-agent-mac", targets: ["sscope-agent-mac"]),
         .executable(name: "SiliconScope", targets: ["SiliconScope"]),
@@ -36,6 +38,9 @@ let package = Package(
         // The receiving half of Fleet: wire types, transport, pairing, discovery, polling. Shared
         // with the iPhone app, so nothing macOS-only and no measuring code. Must NOT import SwiftUI.
         .target(name: "SiliconScopeFleet"),
+
+        // What both apps draw with. SwiftUI, and no measuring code.
+        .target(name: "SiliconScopeUI", dependencies: ["SiliconScopeFleet"]),
 
         // Sudoless data layer. Must NOT import SwiftUI.
         .target(
@@ -69,7 +74,7 @@ let package = Package(
         // SwiftUI app (menu bar + full window). Runs via `xcrun swift run SiliconScope`.
         .executableTarget(
             name: "SiliconScope",
-            dependencies: ["SiliconScopeCore", .product(name: "Sparkle", package: "Sparkle")],
+            dependencies: ["SiliconScopeCore", "SiliconScopeUI", .product(name: "Sparkle", package: "Sparkle")],
             resources: [.process("Resources")],
             linkerSettings: [
                 .unsafeFlags(["-Xlinker", "-undefined", "-Xlinker", "dynamic_lookup"]),

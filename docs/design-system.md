@@ -550,6 +550,8 @@ Five items, corrected against the source. All are hierarchy problems; none needs
 
 ## 6. Part D — Palette (added 2026-07-27)
 
+> Since 2027-01-01 the palette is `Sources/SiliconScopeUI/Palette.swift`, shared with the iPhone app.
+
 The pass systematised type (§3.1), space (§3.2), layout (§3.4) and colour **encoding** (§5.4 —
 whether a colour means identity or state). It never defined **which colours exist**. A census found
 the cost:

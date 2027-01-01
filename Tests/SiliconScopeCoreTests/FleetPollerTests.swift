@@ -142,6 +142,7 @@ final class FleetPollerTests: XCTestCase {
         let relaunched = makePoller()
         relaunched.setSources([FakeSource("box", agent)])
         XCTAssertEqual(relaunched.entries[0].lastSeen, seen)
+        XCTAssertEqual(relaunched.entries[0].displayName, "box-1", "named as it was, not by its pairing key")
     }
 
     func testRefreshingTheSourcesKeepsWhatIsKnown() async throws {

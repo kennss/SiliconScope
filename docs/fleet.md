@@ -168,6 +168,9 @@ and token-protected either way, but a closed port can't be probed.
 
 ## Managing machines
 
+A machine is one row, whatever address it is reached at: on your network it is asked there, otherwise
+at the address you added. Adding a machine again with another address replaces the one you added.
+
 Right-click a machine in the sidebar:
 
 - **Rename…** — changes the label on this Mac only. The pairing is untouched.
@@ -175,7 +178,7 @@ Right-click a machine in the sidebar:
   required*.
 - **Remove machine** — removes it, its token and its pinned certificate. A machine that was found
   on the LAN keeps advertising itself, so it goes into **N removed** at the bottom of the sidebar,
-  from where you can bring it back.
+  from where you can bring it back. Adding it again by link brings it back too.
 
 **Change a machine's token** (for example after it was pasted somewhere it shouldn't have been):
 

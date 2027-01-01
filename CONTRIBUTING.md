@@ -147,8 +147,10 @@ skipped, so it's safe to list every key a generation can have.
   Bump `Updated:` when you change a file.
 - **Layer separation:** `SiliconScopeCore` must not `import SwiftUI` — it's the UI-independent
   data layer shared by the app, the CLI, and tests. The same goes for `SiliconScopeFleet`, the
-  receiving half of Fleet, which also builds for iOS. Keep private-API calls isolated in
-  `CIOReport` behind safe Swift wrappers.
+  receiving half of Fleet, which also builds for iOS, as does `SiliconScopeUI` (shared colours).
+  Keep private-API calls isolated in `CIOReport` behind safe Swift wrappers.
+- **iPhone app:** `ios/project.yml` is the source; `cd ios && xcodegen generate` makes the Xcode
+  project, which is not committed.
 - **Adapted code** (e.g. NeoAsitop, Stats — both MIT) must be credited in the file's Notes.
 - Prefer adding a **pure function + a test** over logic buried in a hardware-coupled sampler
   (see `Bottleneck`, `BandwidthSampler.classify`, `BatterySampler.healthPercent` for the pattern).

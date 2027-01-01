@@ -30,7 +30,7 @@ import Foundation
 @MainActor
 public final class FleetPoller {
     /// Which of the poller's values changed.
-    public enum Change: Sendable { case entries, history, local }
+    public enum Change: Sendable { case entries, history, local, localNetworkBlocked }
 
     /// Called on the main actor after each change.
     public var onChange: ((Change) -> Void)?
@@ -45,6 +45,9 @@ public final class FleetPoller {
     public private(set) var localHistory: [FleetSample] = []
     public var localProvider: (() -> MachineMetrics?)?
 
+    /// Whether the system refuses this app the local network, so no machine on it can be found.
+    public private(set) var localNetworkBlocked = false
+
     /// Seconds between ticks. A change takes effect after the current wait.
     public var interval: TimeInterval
 
@@ -53,16 +56,20 @@ public final class FleetPoller {
 
     private let now: () -> Date
     private let lastSeenStore: FleetLastSeenStore
+    private let remembersMachines: Bool
     private var lastSeenSaved: [String: Date] = [:]          // pairing key → the time last written
     private var sampleSeq = 0
     private var ticker: Task<Void, Never>?
     private var inFlight: [String: Task<Void, Never>] = [:]  // machine id → the poll it hasn't answered
     private var discovery: FleetDiscovery?
 
+    /// `remembersMachines`: list a paired machine at its last known LAN address when it isn't
+    /// advertised here — for a viewer that is opened for a moment and carried away from the network.
     public init(interval: TimeInterval = 3, lastSeenStore: FleetLastSeenStore = FleetLastSeenStore(),
-                now: @escaping () -> Date = { Date() }) {
+                remembersMachines: Bool = false, now: @escaping () -> Date = { Date() }) {
         self.interval = interval
         self.lastSeenStore = lastSeenStore
+        self.remembersMachines = remembersMachines
         self.now = now
     }
 
@@ -79,9 +86,18 @@ public final class FleetPoller {
 
     public func start() {
         if discovery == nil {
-            discovery = FleetDiscovery { [weak self] sources in self?.setSources(sources) }
+            discovery = FleetDiscovery(
+                remembers: remembersMachines,
+                onBlocked: { [weak self] in self?.setLocalNetworkBlocked($0) },
+                onChange: { [weak self] in self?.setSources($0) })
         }
         discovery?.start()
+    }
+
+    private func setLocalNetworkBlocked(_ blocked: Bool) {
+        guard blocked != localNetworkBlocked else { return }
+        localNetworkBlocked = blocked
+        onChange?(.localNetworkBlocked)
     }
 
     public func stop() {
@@ -175,7 +191,9 @@ public final class FleetPoller {
         entries = Self.sorted(sources.map { source in
             guard var entry = known[source.id] else {
                 askNow.insert(source.id)
-                return FleetEntry(source: source, lastSeen: lastSeenStore.lastSeen(for: source.label))
+                markGap(source.id)   // back after an absence: its chart must not join up across it
+                return FleetEntry(source: source, lastSeen: lastSeenStore.lastSeen(for: source.label),
+                                  hostname: lastSeenStore.hostname(for: source.label))
             }
             if Self.asksDifferently(entry.source, source) { askNow.insert(source.id) }
             entry.source = source
@@ -227,6 +245,7 @@ public final class FleetPoller {
         // Drop the last snapshot too. Without this the machine keeps displaying the readings it
         // had a moment ago — numbers we are no longer entitled to fetch — until the next poll
         // happens to fail.
+        FleetRememberedStore.remove(name: name)   // only paired machines are
         for i in entries.indices where entries[i].pairingKey == name { entries[i].forgotten() }
         onChange?(.entries)
         discovery?.rebuild()
@@ -240,31 +259,30 @@ public final class FleetPoller {
     }
 
     /// Apply a pairing link from an agent installer: store its token under the machine's own name, so
-    /// a machine already found by mDNS pairs on the spot. Only when it ISN'T discovered (off-LAN —
-    /// Tailscale / VPN / cloud) do we also register the address manually, which avoids listing the
-    /// same box twice.
+    /// a machine already found by mDNS pairs on the spot. The link's address is kept too, unless it is
+    /// just the one the machine has here: a Tailscale address entered at home is what reaches it from
+    /// elsewhere. Adding a machine also undoes an earlier removal.
     public func applyPairingLink(_ link: PairingLink) {
         FleetPairingStore.setToken(link.token, for: link.name)
-        if !entries.contains(where: { $0.pairingKey == link.name }) {
+        FleetHiddenStore.unhide(link.name)
+        if discovery?.hostHere(link.name) != link.host {
             FleetManualStore.add(ManualEndpoint(name: link.name, host: link.host, port: link.port))
         }
         discovery?.rebuild()
     }
 
-    /// Remove a DISCOVERED machine from the list. The agent keeps advertising itself, so this
-    /// records the choice rather than deleting an address, and forgets the pairing so a later
-    /// restore starts clean. Reversible via `restoreHidden` — see FleetHiddenStore.
-    public func removeDiscovered(name: String) {
-        FleetHiddenStore.hide(name)
+    /// Take a machine off the list and forget its address, token and certificate pin, so adding it
+    /// again starts clean. One found on the LAN keeps advertising itself, so for those this also
+    /// records "don't list it" — reversible via `restoreHidden`, see FleetHiddenStore.
+    public func remove(name: String) {
+        if discovery?.isAdvertised(name) == true || FleetRememberedStore.all().contains(where: { $0.name == name }) {
+            FleetHiddenStore.hide(name)
+        }
+        FleetManualStore.remove(name: name)
+        FleetRememberedStore.remove(name: name)
         forget(name)
-        discovery?.rebuild()
-    }
-
-    /// Remove a manually-added endpoint and forget its pairing token + cert pin (clean re-add later).
-    public func removeManual(id: String, name: String) {
-        FleetManualStore.remove(id: id)
-        forget(name)
-        history["manual:\(id)"] = nil
+        history[name] = nil
+        onChange?(.history)
         discovery?.rebuild()
     }
 
@@ -290,7 +308,7 @@ public final class FleetPoller {
 
     private func saveLastSeen(_ entry: FleetEntry) {
         guard let seen = entry.lastSeen else { return }
-        lastSeenStore.set(seen, for: entry.pairingKey)
+        lastSeenStore.set(seen, hostname: entry.hostname, for: entry.pairingKey)
         lastSeenSaved[entry.pairingKey] = seen
     }
 

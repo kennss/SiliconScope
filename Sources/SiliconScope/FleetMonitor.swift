@@ -40,6 +40,7 @@ final class FleetMonitor {
             case .local:
                 self.localMetrics = poller.localMetrics
                 self.localHistory = poller.localHistory
+            case .localNetworkBlocked: break   // macOS shows its own prompt and switch for this
             }
         }
     }

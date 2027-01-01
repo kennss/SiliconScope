@@ -1,0 +1,72 @@
+#
+#  File:      project.yml
+#  Created:   2027-01-01
+#  Updated:   2027-01-01
+#  Developer: Kennt Kim / Calida Lab
+#  Overview:  XcodeGen spec of the iPhone app: a view-only screen for the machines of a fleet. Its
+#             transport, pairing and polling are this repository's SiliconScopeFleet, its colours
+#             SiliconScopeUI. Design: docs/iphone-viewer.md.
+#  Notes:     Run `xcodegen generate` here after editing; the project and Info.plist are generated and
+#             not committed. iOS 15 is the floor so a retired iPhone 6s can be a monitor.
+#             NSAllowsArbitraryLoads: agents serve self-signed TLS that the app pins on first use.
+#             ATS would demand system trust first and reject it before the pin is checked, the same
+#             as on the Mac (scripts/package.sh).
+#
+
+name: SiliconScopePhone
+options:
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: 8677QL77VJ
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  SiliconScope:
+    path: ..
+targets:
+  SiliconScopePhone:
+    type: application
+    platform: iOS
+    sources:
+      - path: SiliconScopePhone
+    dependencies:
+      - package: SiliconScope
+        product: SiliconScopeFleet
+      - package: SiliconScope
+        product: SiliconScopeUI
+    scheme: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.calidalab.SiliconScope.ios
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    info:
+      path: SiliconScopePhone/Info.plist
+      properties:
+        CFBundleDisplayName: SiliconScope
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIUserInterfaceStyle: Dark
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSLocalNetworkUsageDescription: SiliconScope finds the machines on your network that run its agent and reads their metrics.
+        NSBonjourServices:
+          - _sscope-agent._tcp
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        # A pairing link (sscope://pair?…) opens in the app, which asks before adding the machine.
+        CFBundleURLTypes:
+          - CFBundleURLName: ai.calidalab.SiliconScope.pair
+            CFBundleURLSchemes: [sscope]
+        ITSAppUsesNonExemptEncryption: false

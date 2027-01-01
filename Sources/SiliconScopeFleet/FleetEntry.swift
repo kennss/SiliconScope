@@ -45,10 +45,10 @@ public struct FleetEntry: Identifiable, Sendable {
     public private(set) var error: String?
     /// Kept apart from `metrics`, so a machine keeps its name and its place in the list when its
     /// readings are dropped.
-    private var hostname: String?
+    private(set) var hostname: String?
 
-    public init(source: any FleetSource, lastSeen: Date? = nil) {
-        self.source = source; self.lastSeen = lastSeen
+    public init(source: any FleetSource, lastSeen: Date? = nil, hostname: String? = nil) {
+        self.source = source; self.lastSeen = lastSeen; self.hostname = hostname
     }
 
     /// The machine's pairing key — its mDNS instance name, or a manual entry's name. Identity,

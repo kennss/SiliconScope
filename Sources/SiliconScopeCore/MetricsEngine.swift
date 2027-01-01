@@ -1,7 +1,7 @@
 //
 //  File:      MetricsEngine.swift
 //  Created:   2026-06-25
-//  Updated:   2026-11-20
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  The path-dependent derivation that turns a stream of SystemSnapshots into the
 //             values the dashboard reads beyond the raw snapshot: rolling sparkline History,
@@ -218,17 +218,8 @@ public final class MetricsEngine {
 
     /// True when the GPU clock is held well below its rolling peak while the GPU is active and
     /// thermal pressure has risen above nominal — i.e. thermal throttling.
-    /// Temperatures at which an Apple-Silicon die is worth a second look. One definition, used by
-    /// the throttle detectors here and by the UI's temperature colours — two copies of a number
-    /// like this drift, and then the app disagrees with itself about what "hot" means.
-    ///
-    /// These are not a linear share of anything: the die idles in the 40s and works comfortably
-    /// into the 70s, so 80 °C is where a reading starts to mean something and 95 °C is where it is
-    /// the story.
-    public enum Thermal {
-        public static let warnCelsius: Double = 80
-        public static let criticalCelsius: Double = 95
-    }
+    /// The temperatures the throttle detectors here and the UI's colours agree on.
+    public typealias Thermal = ThermalLimits
 
     /// The hottest CPU-side reading available. `cpuMaxCelsius` is the per-core maximum where the
     /// machine reports one; `cpuCelsius` is the average fallback.
