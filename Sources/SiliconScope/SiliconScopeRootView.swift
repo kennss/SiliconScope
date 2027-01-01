@@ -38,6 +38,8 @@ struct SiliconScopeRootView: View {
     /// Pairing key of the machine being renamed; non-nil drives the rename prompt.
     @State private var renameKey: String?
     @State private var renameText = ""
+    /// The machine whose QR code is shown.
+    @State private var shownCode: (link: PairingLink, name: String)?
     /// Read so the fleet can tell whether its sidebar rows are on screen.
     @State private var columnVisibility: NavigationSplitViewVisibility = .automatic
     @State private var windowVisible = true
@@ -77,7 +79,8 @@ struct SiliconScopeRootView: View {
                                 // Seed the field with the name on screen, so renaming is an edit
                                 // rather than a blank prompt — and clearing it restores that name.
                                 renameText = entry.displayName
-                            }
+                            },
+                            onShowCode: { shownCode = ($0, entry.displayName) }
                         )
                         .tag(DeviceSelection.remote(entry.id))
                     }
@@ -125,6 +128,14 @@ struct SiliconScopeRootView: View {
                     onAdd: { name, host, port in fleet.poller.addManual(name: name, host: host, port: port) },
                     onPairingLink: { fleet.poller.applyPairingLink($0) }
                 )
+            }
+            .sheet(isPresented: Binding(get: { shownCode != nil }, set: { if !$0 { shownCode = nil } })) {
+                if let code = shownCode {
+                    VStack(spacing: 0) {
+                        PairingCodeView(link: code.link, name: code.name)
+                        Button("Done") { shownCode = nil }.keyboardShortcut(.defaultAction).padding(.bottom)
+                    }
+                }
             }
             // Renaming is a one-field edit, so it gets a prompt rather than a sheet. Bound to the
             // pairing key, not to a row: the list re-sorts under the prompt the moment the name
@@ -180,6 +191,7 @@ private struct DeviceSidebarRow: View {
     let onUnpair: (String) -> Void
     let onRemove: () -> Void
     let onRename: () -> Void
+    let onShowCode: (PairingLink) -> Void
 
     var body: some View {
         HStack(spacing: Space.row) {
@@ -203,6 +215,7 @@ private struct DeviceSidebarRow: View {
             // Naming is a viewer-side label only — it writes a nickname keyed by the pairing key,
             // never the key itself, so the token and the pinned certificate survive it (#55).
             Button("Rename…") { onRename() }
+            if let link = entry.pairingLink { Button("Show QR Code") { onShowCode(link) } }
             Divider()
             if !needsPairing {
                 Button("Forget pairing", role: .destructive) { onUnpair(entry.pairingKey) }

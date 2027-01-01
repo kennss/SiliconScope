@@ -1,7 +1,7 @@
 //
 //  File:      PairingLinkTests.swift
 //  Created:   2026-07-22
-//  Updated:   2026-07-22
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Pins the agent↔viewer pairing handoff. The installer PRINTS `PairingLink.url` and the
 //             viewer PARSES the pasted text with `init?`, so encode/decode must round-trip exactly —
@@ -45,6 +45,16 @@ final class PairingLinkTests: XCTestCase {
         let link = try XCTUnwrap(PairingLink("sscope://pair?host=10.0.0.5&token=t"))
         XCTAssertEqual(link.port, 7799)
         XCTAssertEqual(link.name, "10.0.0.5")   // no name → fall back to the address
+    }
+
+    /// A machine on Tailscale gives that address too, so a phone on cellular can pair. Without one the link is
+    /// what it always was.
+    func testCarriesTheTailscaleAddressWhenThereIsOne() throws {
+        let both = PairingLink(name: "box", host: "192.168.0.10", port: 7799, token: "t", tailnetAddress: "100.101.102.103:7799")
+        XCTAssertEqual(PairingLink(both.url), both)
+        let home = PairingLink(name: "box", host: "192.168.0.10", port: 7799, token: "t")
+        XCTAssertEqual(home.url, "sscope://pair?name=box&host=192.168.0.10&port=7799&token=t")
+        XCTAssertNil(try XCTUnwrap(PairingLink(home.url)).tailnetAddress)
     }
 
     /// Plain hostnames and junk must NOT parse, so the sheet keeps treating them as a typed address.

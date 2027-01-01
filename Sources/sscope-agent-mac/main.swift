@@ -108,29 +108,6 @@ func readOrCreateToken() -> String {
     return ""
 }
 
-/// This machine's primary non-loopback IPv4, so the pairing link names an address the viewer can
-/// actually reach. Falls back to the hostname (resolvable via mDNS on the same LAN).
-func primaryIPv4() -> String? {
-    var head: UnsafeMutablePointer<ifaddrs>?
-    guard getifaddrs(&head) == 0, let first = head else { return nil }
-    defer { freeifaddrs(head) }
-    var best: String?
-    for ifa in sequence(first: first, next: { $0.pointee.ifa_next }) {
-        let flags = Int32(ifa.pointee.ifa_flags)
-        guard flags & IFF_UP != 0, flags & IFF_LOOPBACK == 0,
-              ifa.pointee.ifa_addr?.pointee.sa_family == UInt8(AF_INET) else { continue }
-        var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-        guard getnameinfo(ifa.pointee.ifa_addr, socklen_t(ifa.pointee.ifa_addr.pointee.sa_len),
-                          &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 else { continue }
-        let ip = String(cString: host)
-        let name = String(cString: ifa.pointee.ifa_name)
-        if ip.hasPrefix("169.254.") { continue }         // link-local autoconf — not routable
-        if name.hasPrefix("en") { return ip }            // prefer Ethernet/Wi-Fi
-        if best == nil { best = ip }                     // else first usable (utun/tailscale/bridge)
-    }
-    return best
-}
-
 // MARK: - CLI flags
 
 let args = CommandLine.arguments
@@ -148,11 +125,7 @@ if args.contains("--print-token") { print(readOrCreateToken()); exit(0) }
 // string to paste into "Add machine…", instead of hand-carrying a bare token. Percent-encoded here
 // because a Mac's computer name routinely contains spaces and non-ASCII.
 if args.contains("--pair-url") {
-    let link = PairingLink(name: Host.current().localizedName ?? ProcessInfo.processInfo.hostName,
-                           host: primaryIPv4() ?? ProcessInfo.processInfo.hostName,
-                           port: Int(port),
-                           token: readOrCreateToken())
-    print(link.url)
+    print(PairingLink.thisMac(port: Int(port), token: readOrCreateToken()).url)
     exit(0)
 }
 

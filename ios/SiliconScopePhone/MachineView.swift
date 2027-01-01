@@ -42,16 +42,16 @@ struct MachineView: View {
                 .accessibilityLabel("Fleet")
             Circle().fill(entry.status.color).frame(width: 10, height: 10)
             Text(entry.displayName).font(Theme.font(.headline, .strong)).foregroundStyle(Theme.text)
-                .lineLimit(1).minimumScaleFactor(0.7)
+                .lineLimit(1).minimumScaleFactor(0.6)
                 .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)   // all the room the rest leaves
             if fleet.entries.count > 1 { PageDots(entries: fleet.entries, current: entry.id) }
             // What the Mac app's header has side by side: the power it draws, and its battery. Upright, a phone has no
             // room for that.
             if isLandscape { HStack(spacing: Space.section) { power; battery }.fixedSize() }
             else { VStack(alignment: .trailing, spacing: 0) { power; battery }.fixedSize() }
             Menu {
-                KeepScreenOnToggle(fleet: fleet)
+                ScreenOptions(fleet: fleet)
                 MachineActions(fleet: fleet, entry: entry)
             } label: { HeaderIcon(name: "ellipsis") }
                 .accessibilityLabel("Machine options")
@@ -93,7 +93,7 @@ private struct PageDots: View {
     let current: String
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 0) {
             ForEach(entries) { e in
                 Circle().fill(e.status.color).frame(width: 6, height: 6)
                     .padding(3)

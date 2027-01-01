@@ -64,6 +64,25 @@ public struct FleetEntry: Identifiable, Sendable {
         FleetNicknameStore.displayName(nicknameKey: source.label, hostname: hostname)
     }
 
+    /// What adds this machine to another viewer, from what this one knows about it. nil while it isn't paired here or
+    /// its certificate is in doubt, since the other viewer would trust whatever answers; and for one reached by a
+    /// way only this device has (an SSH tunnel's local port), unless it is on Tailscale too.
+    public var pairingLink: PairingLink? {
+        guard status != .pairingRequired, status != .certificateChanged,
+              let source = source as? HTTPFleetSource, let token = source.token, !token.isEmpty,
+              let host = source.endpoint.host else { return nil }
+        let reported = metrics?.tailnetAddress
+        let onTailnet = reported.flatMap(Tailnet.endpoint)
+        let here = (host: host, port: source.endpoint.port ?? 7799)
+        guard let at = Self.isLoopback(host) ? onTailnet : here else { return nil }
+        return PairingLink(name: pairingKey, host: at.host, port: at.port, token: token,
+                           tailnetAddress: onTailnet == nil ? nil : reported)
+    }
+
+    private static func isLoopback(_ host: String) -> Bool {
+        host.lowercased() == "localhost" || host == "::1" || host.hasPrefix("127.")
+    }
+
     // MARK: - Transitions
 
     mutating func received(_ m: MachineMetrics, at now: Date) {

@@ -1,7 +1,7 @@
 //
 //  File:      PairingLink.swift
 //  Created:   2026-07-22
-//  Updated:   2026-07-22
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  The one-line handoff between an agent and the viewer:
 //             `sscope://pair?name=…&host=…&port=7799&token=…`. An installer prints it (the agent
@@ -14,6 +14,7 @@
 //             pairs in place rather than appearing twice. Percent-encoding matters: a Mac's computer
 //             name routinely contains spaces and non-ASCII. The token is a secret — treat a pairing
 //             link like a password (it grants read access to that machine's metrics).
+//             `tailnet` is left out when the machine isn't on Tailscale; viewers up to v4.9.7 ignore it.
 //
 import Foundation
 
@@ -22,9 +23,13 @@ public struct PairingLink: Sendable, Equatable {
     public let host: String     // IP, hostname, or Tailscale/MagicDNS name
     public let port: Int
     public let token: String    // bearer token — secret
+    /// Where the machine is on Tailscale, "host:port" like `MachineMetrics.tailnetAddress`: `host` is its address at
+    /// home, which a phone on cellular can't reach.
+    public let tailnetAddress: String?
 
-    public init(name: String, host: String, port: Int, token: String) {
+    public init(name: String, host: String, port: Int, token: String, tailnetAddress: String? = nil) {
         self.name = name; self.host = host; self.port = port; self.token = token
+        self.tailnetAddress = tailnetAddress
     }
 
     /// Decode a pasted link. nil when the text isn't one, so a plain hostname still works.
@@ -39,6 +44,7 @@ public struct PairingLink: Sendable, Equatable {
         token = t
         port = Int(q["port"] ?? "") ?? 7799
         name = q["name"] ?? h
+        tailnetAddress = q["tailnet"]
     }
 
     /// Encode for an installer to print. URLComponents handles the percent-encoding.
@@ -52,6 +58,7 @@ public struct PairingLink: Sendable, Equatable {
             URLQueryItem(name: "port", value: String(port)),
             URLQueryItem(name: "token", value: token),
         ]
+        if let tailnetAddress { c.queryItems?.append(URLQueryItem(name: "tailnet", value: tailnetAddress)) }
         return c.url?.absoluteString ?? ""
     }
 }

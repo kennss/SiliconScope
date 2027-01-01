@@ -107,4 +107,39 @@ final class FleetEntryTests: XCTestCase {
         XCTAssertNotEqual(sameDay, later)
         XCTAssertGreaterThan(later.count, sameDay.count)
     }
+
+    // MARK: - Handing a machine on to another viewer
+
+    private func paired(at address: String, token: String? = "t") -> FleetEntry {
+        FleetEntry(source: HTTPFleetSource(id: "box", label: "box", endpoint: URL(string: "https://\(address)/metrics")!, token: token))
+    }
+
+    func testAPairedMachineCanBeHandedOnWithBothItsAddresses() {
+        var e = paired(at: "192.168.0.10:7800")
+        XCTAssertEqual(e.pairingLink, PairingLink(name: "box", host: "192.168.0.10", port: 7800, token: "t"))
+        e.received(.fixture("box-1", tailnetAddress: "100.101.102.103:7799"), at: t0)
+        XCTAssertEqual(e.pairingLink, PairingLink(name: "box", host: "192.168.0.10", port: 7800, token: "t",
+                                                  tailnetAddress: "100.101.102.103:7799"))
+    }
+
+    /// A phone trusts the first certificate it sees, so a machine this viewer doubts is not handed on.
+    func testAMachineThatIsNotPairedOrIsInDoubtIsNotHandedOn() {
+        XCTAssertNil(paired(at: "192.168.0.10:7799", token: nil).pairingLink)
+        for refusal in [FleetFetchError.unauthorized, .certMismatch] {
+            var e = paired(at: "192.168.0.10:7799")
+            e.failed(refusal, at: t0)
+            XCTAssertNil(e.pairingLink)
+        }
+    }
+
+    /// An SSH tunnel's end on this device means nothing to another one.
+    func testATunnelledMachineIsHandedOnOnlyByItsTailscaleAddress() {
+        var e = paired(at: "127.0.0.1:7801")
+        XCTAssertNil(e.pairingLink)
+        e.received(.fixture("box-1", tailnetAddress: "100.101.102.103:7799"), at: t0)
+        XCTAssertEqual(e.pairingLink?.host, "100.101.102.103")
+        XCTAssertEqual(e.pairingLink?.port, 7799)
+        e.received(.fixture("box-1", tailnetAddress: "example.com:7799"), at: t0)
+        XCTAssertNil(e.pairingLink, "only a tailnet address is taken from what a machine says")
+    }
 }

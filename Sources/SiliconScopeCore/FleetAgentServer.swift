@@ -1,7 +1,7 @@
 //
 //  File:      FleetAgentServer.swift
 //  Created:   2026-07-22
-//  Updated:   2026-10-05
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  The Mac-side fleet agent: serves this machine's MachineMetrics over token-protected
 //             TLS and advertises via mDNS (_sscope-agent._tcp), so another Mac's Fleet view discovers
@@ -29,6 +29,8 @@ public final class FleetAgentServer: @unchecked Sendable {
     private let identity: SecIdentity
     private let metricsProvider: @Sendable () -> Data   // encoded MachineMetrics JSON
     private var listener: NWListener?
+    private let nameLock = NSLock()
+    private var registeredName: String?   // guarded by `nameLock`
 
     /// - Parameters:
     ///   - configDir: writable dir for the token + TLS material (created if missing).
@@ -46,6 +48,13 @@ public final class FleetAgentServer: @unchecked Sendable {
     /// The bearer token to hand to the pairing user (printed / shown in Settings).
     public var pairingToken: String { token }
 
+    /// Everything a viewer needs to add this Mac. Its name has to be the one advertised, since that is what the
+    /// token is kept under, and mDNS adds a number to a name another machine already has.
+    public func pairingLink() -> PairingLink {
+        let name = nameLock.withLock { registeredName }
+        return .thisMac(name: name ?? PairingLink.thisMacName, port: Int(port), token: token)
+    }
+
     public func start() throws {
         let tls = NWProtocolTLS.Options()
         guard let secIdentity = sec_identity_create(identity) else {
@@ -60,6 +69,11 @@ public final class FleetAgentServer: @unchecked Sendable {
         let l = try NWListener(using: params, on: NWEndpoint.Port(rawValue: port)!)
         // Advertise over mDNS so the Mac aggregator auto-discovers this agent.
         l.service = NWListener.Service(name: nil, type: "_sscope-agent._tcp")
+        l.serviceRegistrationUpdateHandler = { [weak self] change in
+            guard let self, case .add(let endpoint) = change,
+                  case .service(let name, _, _, _) = endpoint else { return }
+            self.nameLock.withLock { self.registeredName = name }
+        }
         l.stateUpdateHandler = { state in
             switch state {
             case .failed(let e):  NSLog("[Agent] listener failed: \(e)")

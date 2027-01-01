@@ -1,7 +1,7 @@
 //
 //  File:      SettingsView.swift
 //  Created:   2026-06-08
-//  Updated:   2026-12-11
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Preferences window (Cmd+,). Refresh cadence, temperature unit, menu-bar
 //             compact GPU mode, which dashboard cards are shown, launch-at-login, threshold
@@ -41,7 +41,8 @@ struct SettingsView: View {
     @State private var autoUpdate = false
     @State private var autoInstall = false
     @State private var launchAtLogin = LoginItem.isEnabled
-    @State private var agentToken: String?
+    @State private var showsPairingCode = false
+    private var agent: MacAgentController { .shared }
 
     private func shown(_ card: DashboardCard) -> Binding<Bool> {
         Binding(get: { DashboardCardVisibility(storage: hiddenCards).isShown(card) },
@@ -148,16 +149,10 @@ struct SettingsView: View {
             Section {
                 Toggle("Share this Mac to Fleet", isOn: $shareThisMac)
                     .onChange(of: shareThisMac) { _, on in
-                        if on {
-                            MacAgentController.shared.startIfConfigured()
-                            Task { try? await Task.sleep(for: .seconds(1)); agentToken = MacAgentController.shared.pairingToken }
-                        } else {
-                            MacAgentController.shared.stop()
-                            agentToken = nil
-                        }
+                        if on { agent.startIfConfigured() } else { agent.stop() }
                     }
                 if shareThisMac {
-                    if let token = agentToken {
+                    if let token = agent.pairingToken {
                         LabeledContent("Pairing token") {
                             HStack(spacing: Space.row) {
                                 Text(token)
@@ -170,6 +165,12 @@ struct SettingsView: View {
                                     .buttonStyle(.borderless).help("Copy token")
                             }
                         }
+                        LabeledContent("iPhone") {
+                            Button("Show QR Code") { showsPairingCode = true }
+                                .popover(isPresented: $showsPairingCode) {
+                                    if let link = agent.pairingLink() { PairingCodeView(link: link, name: link.name) }
+                                }
+                        }
                     } else {
                         Text("Starting…").font(Theme.font(.caption)).foregroundStyle(.secondary)
                     }
@@ -177,7 +178,7 @@ struct SettingsView: View {
             } header: {
                 Text("Fleet")
             } footer: {
-                Text("Let other Macs on your network monitor this Mac, encrypted. Enter this token in their SiliconScope (Fleet sidebar → this Mac → Pair).")
+                Text("Let other Macs on your network monitor this Mac, encrypted. Enter this token in their SiliconScope (Fleet sidebar → this Mac → Pair). An iPhone scans the QR code instead.")
             }
         }
         .formStyle(.grouped)
@@ -185,7 +186,6 @@ struct SettingsView: View {
         .onAppear {
             autoUpdate = UpdaterController.shared.automaticallyChecks
             autoInstall = UpdaterController.shared.automaticallyInstalls
-            if shareThisMac { agentToken = MacAgentController.shared.pairingToken }
         }
     }
 }

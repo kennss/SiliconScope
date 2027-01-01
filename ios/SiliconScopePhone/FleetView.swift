@@ -45,7 +45,7 @@ struct FleetView: View {
             Button { fleet.sheet = .add(nil) } label: { HeaderIcon(name: "plus") }
                 .accessibilityLabel("Add machine")
             Menu {
-                KeepScreenOnToggle(fleet: fleet)
+                ScreenOptions(fleet: fleet)
                 removedMachines
             } label: { HeaderIcon(name: "ellipsis") }
                 .accessibilityLabel("Options")
@@ -73,7 +73,7 @@ struct FleetView: View {
                 Text("Looking for machines on this network…")
             }
             .foregroundColor(Theme.text)
-            Text("On a Mac, turn on Settings → Share this Mac to Fleet in SiliconScope: it appears here, and its token is shown there. On a Linux machine, run the agent installer and open the pairing link it prints, or paste it with +.")
+            Text("On a Mac, open SiliconScope's Settings, turn on Share this Mac to Fleet and click Show QR Code, then scan it with +. On a Linux machine, run the agent installer and open the pairing link it prints, or paste it with +.")
             Link("How to add a machine", destination: URL(string: "https://github.com/kennss/SiliconScope/blob/main/docs/fleet.md")!)
         }
         .font(.subheadline)
@@ -107,12 +107,19 @@ struct HeaderIcon: View {
     }
 }
 
-/// For a phone left on a stand.
-struct KeepScreenOnToggle: View {
+/// The part of every page's menu that is about this phone rather than a machine.
+struct ScreenOptions: View {
     @ObservedObject var fleet: FleetModel
 
     var body: some View {
         Toggle(isOn: $fleet.keepsScreenOn) { Label("Keep screen on", systemImage: "sun.max") }
+        // A menu shows no title for a picker's choices, so each says what it is.
+        Picker("Refresh", selection: $fleet.refreshSeconds) {
+            ForEach(FleetModel.refreshChoices, id: \.self) { seconds in
+                Text("Refresh every \(seconds) s").tag(seconds)
+            }
+        }
+        .pickerStyle(.inline)
     }
 }
 

@@ -98,6 +98,21 @@ final class FleetPollerTests: XCTestCase {
         poller.watching = false
     }
 
+    /// Going from a long wait to a short one must not sit out the long one first.
+    func testANewIntervalAppliesAtOnce() async throws {
+        let agent = FakeAgent()
+        let poller = makePoller(interval: 60)
+        poller.setSources([FakeSource("box", agent)])
+        poller.interval = 30
+        try await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(agent.asked, 0, "nobody is watching, so it is only noted")
+        poller.watching = true
+        try await wait("the first poll") { agent.asked == 1 }
+        poller.interval = 0.02
+        try await wait("more polls") { agent.asked >= 5 }
+        poller.watching = false
+    }
+
     func testNothingIsAskedUntilSomeoneWatches() async throws {
         let agent = FakeAgent()
         let poller = makePoller()

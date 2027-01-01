@@ -41,12 +41,21 @@ final class FleetModel: ObservableObject {
     @Published var page: String { didSet { UserDefaults.standard.set(page, forKey: "page") } }
     static let fleetPage = ""
 
-    /// For a phone left on a stand. Asked less often then: a screen that is on all day should not keep
-    /// every machine busy answering it.
+    /// Seconds between two readings, for every machine: often beside the Mac one is working on, seldom away from
+    /// home or on a screen that is on all day.
+    @Published var refreshSeconds: Int {
+        didSet {
+            UserDefaults.standard.set(refreshSeconds, forKey: "refreshSeconds")
+            poller.interval = TimeInterval(refreshSeconds)
+        }
+    }
+    static let refreshChoices = [1, 3, 10]
+
+    /// For a phone left on a stand.
     @Published var keepsScreenOn: Bool {
         didSet {
             UserDefaults.standard.set(keepsScreenOn, forKey: "keepsScreenOn")
-            applyKeepsScreenOn()
+            UIApplication.shared.isIdleTimerDisabled = keepsScreenOn
         }
     }
 
@@ -55,7 +64,10 @@ final class FleetModel: ObservableObject {
     init() {
         page = UserDefaults.standard.string(forKey: "page") ?? Self.fleetPage
         keepsScreenOn = UserDefaults.standard.bool(forKey: "keepsScreenOn")
-        applyKeepsScreenOn()
+        let chosen = UserDefaults.standard.integer(forKey: "refreshSeconds")
+        refreshSeconds = Self.refreshChoices.contains(chosen) ? chosen : 3
+        UIApplication.shared.isIdleTimerDisabled = keepsScreenOn
+        poller.interval = TimeInterval(refreshSeconds)
         poller.onChange = { [weak self] change in
             guard let self else { return }
             switch change {
@@ -77,11 +89,6 @@ final class FleetModel: ObservableObject {
     }
 
     func stop() { poller.stop() }
-
-    private func applyKeepsScreenOn() {
-        UIApplication.shared.isIdleTimerDisabled = keepsScreenOn
-        poller.interval = keepsScreenOn ? 10 : 3
-    }
 
     /// This phone is off Tailscale and the machine is behind it: that is said about the phone, not
     /// as an error of the machine's.

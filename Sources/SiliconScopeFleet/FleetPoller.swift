@@ -48,8 +48,10 @@ public final class FleetPoller {
     /// Whether the system refuses this app the local network, so no machine on it can be found.
     public private(set) var localNetworkBlocked = false
 
-    /// Seconds between ticks. A change takes effect after the current wait.
-    public var interval: TimeInterval
+    /// Seconds between ticks. A change takes effect at once, not after a wait of the old length.
+    public var interval: TimeInterval {
+        didSet { if interval != oldValue, ticker != nil { startTicking() } }
+    }
 
     private static let historyLimit = 120    // 6 min at 3 s
     private static let lastSeenSaveInterval: TimeInterval = 60
@@ -113,6 +115,11 @@ public final class FleetPoller {
         onChange?(.entries)
         onChange?(.history)
         onChange?(.local)
+        startTicking()
+    }
+
+    private func startTicking() {
+        ticker?.cancel()
         ticker = Task { [weak self] in
             while !Task.isCancelled {
                 self?.tick()
@@ -181,7 +188,9 @@ public final class FleetPoller {
         entries = Self.sorted(updated)
         onChange?(.entries)
         if historyChanged { onChange?(.history) }
-        if case .success(let m) = result { learnTailnetAddress(from: m, name: entry.pairingKey) }
+        if case .success(let m) = result, learnTailnetAddress(m.tailnetAddress, name: entry.pairingKey) {
+            discovery?.rebuild()
+        }
     }
 
     /// Nothing, or a stranger, answered at a machine's address on this network: it may have moved.
@@ -195,14 +204,13 @@ public final class FleetPoller {
         }
     }
 
-    /// Keep the Tailscale address a machine reports, for when this device is away from its network. One
-    /// that no longer reports any keeps the last: nothing better is known, and a wrong one costs nothing
-    /// (the certificate is checked before the token is sent).
-    private func learnTailnetAddress(from metrics: MachineMetrics, name: String) {
-        guard remembersMachines, let at = metrics.tailnetAddress.flatMap(Tailnet.endpoint) else { return }
-        if FleetRememberedStore.tailnet.set(ManualEndpoint(name: name, host: at.host, port: at.port)) {
-            discovery?.rebuild()
-        }
+    /// Keep the Tailscale address a machine gives for itself, for when this device is away from its network, and say
+    /// whether it is new. One that no longer gives any keeps the last: nothing better is known, and a wrong one
+    /// costs nothing (the certificate is checked before the token is sent).
+    @discardableResult
+    private func learnTailnetAddress(_ address: String?, name: String) -> Bool {
+        guard remembersMachines, let at = address.flatMap(Tailnet.endpoint) else { return false }
+        return FleetRememberedStore.tailnet.set(ManualEndpoint(name: name, host: at.host, port: at.port))
     }
 
     // MARK: - Machines
@@ -291,6 +299,7 @@ public final class FleetPoller {
         if discovery?.hostHere(link.name) != link.host {
             FleetManualStore.add(ManualEndpoint(name: link.name, host: link.host, port: link.port))
         }
+        learnTailnetAddress(link.tailnetAddress, name: link.name)
         discovery?.rebuild()
     }
 

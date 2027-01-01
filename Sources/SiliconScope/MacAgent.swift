@@ -13,6 +13,7 @@
 //
 import Foundation
 import IOKit
+import Observation
 import SiliconScopeCore
 
 private let macAgentVersion = "1.0.1"
@@ -27,17 +28,21 @@ final class MetricsCache: @unchecked Sendable {
 }
 
 @MainActor
+@Observable
 final class MacAgentController {
     static let shared = MacAgentController()
 
-    private var server: FleetAgentServer?
+    private var server: FleetAgentServer?   // nil until it is serving
     private let cache = MetricsCache()
-    private var task: Task<Void, Never>?
+    @ObservationIgnored private var task: Task<Void, Never>?
     private(set) var isRunning = false
 
     var pairingToken: String? { server?.pairingToken }
 
-    private weak var monitorRef: SiliconScopeMonitor?
+    /// What an iPhone scans to add this Mac. Made when asked: the addresses in it change with the network.
+    func pairingLink() -> PairingLink? { server?.pairingLink() }
+
+    @ObservationIgnored private weak var monitorRef: SiliconScopeMonitor?
 
     /// Remember the live monitor so Settings can toggle sharing on/off without threading it through.
     func configure(monitor: SiliconScopeMonitor) { monitorRef = monitor }

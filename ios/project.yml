@@ -60,6 +60,7 @@ targets:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+        NSCameraUsageDescription: SiliconScope uses the camera to scan a machine's pairing code.
         NSLocalNetworkUsageDescription: SiliconScope finds the machines on your network that run its agent and reads their metrics.
         NSBonjourServices:
           - _sscope-agent._tcp
