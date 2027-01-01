@@ -1,7 +1,7 @@
 //
 //  File:      FleetTrafficTests.swift
 //  Created:   2026-10-05
-//  Updated:   2026-10-19
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  #71: a viewer polling every 3 s cost ~11 KB a poll — a TLS handshake each time and an
 //             uncompressed body. Pins the two Core pieces of the fix: the gzip member the Mac agent
@@ -11,6 +11,7 @@
 //
 import XCTest
 @testable import SiliconScopeCore
+@testable import SiliconScopeFleet
 
 final class FleetTrafficTests: XCTestCase {
 

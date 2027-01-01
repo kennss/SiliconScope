@@ -1,7 +1,7 @@
 //
 //  File:      FleetWorkloadsTests.swift
 //  Created:   2026-09-29
-//  Updated:   2026-09-29
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Pins the Linux workload fields on the wire: Docker containers with their restart
 //             counts, a ComfyUI queue, and which container a GPU process belongs to.
@@ -11,6 +11,7 @@
 //
 import XCTest
 @testable import SiliconScopeCore
+@testable import SiliconScopeFleet
 
 final class FleetWorkloadsTests: XCTestCase {
 

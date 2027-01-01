@@ -1,7 +1,7 @@
 //
 //  File:      FleetMachineDetailView.swift
 //  Created:   2026-07-22
-//  Updated:   2026-09-24
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Detail pane for one fleet machine. When metrics are in, it renders the SAME
 //             DashboardView the local "This Mac" uses — in remote mode, so a remote Mac looks
@@ -20,17 +20,15 @@ struct FleetMachineDetailView: View {
     let machineID: String
     @State private var showPairing = false
 
-    private var entry: FleetMonitor.Entry? { fleet.entries.first { $0.id == machineID } }
-    private var pairName: String { entry?.source.label ?? machineID }
+    private var entry: FleetEntry? { fleet.entries.first { $0.id == machineID } }
+    private var pairName: String { entry?.pairingKey ?? machineID }
 
     var body: some View {
         Group {
-            // Pairing is checked BEFORE the cached metrics on purpose. `metrics` holds the last
-            // successful poll, so an agent that has started answering 401 — its token rotated, or
-            // this Mac was unpaired — would otherwise keep rendering that stale snapshot as if it
-            // were current, AND hide the only button that can fix it. A machine we can no longer
-            // authenticate against has no readings, whatever is still in the cache.
-            if entry?.needsPairing == true {
+            // The entry holds readings only while they may be shown as current (FleetEntry), so a
+            // machine that stopped answering, or stopped accepting this Mac's token, has none here
+            // and its page says so instead of rendering the last snapshot.
+            if entry?.status == .pairingRequired {
                 pairingPrompt
             } else if let m = entry?.metrics {
                 if m.kind == "mac" {
@@ -40,8 +38,8 @@ struct FleetMachineDetailView: View {
                     // GPU-centric server view (NVIDIA util/VRAM/power/temp/processes) — no Apple cards.
                     LinuxServerView(fleet: fleet, machineID: machineID)
                 }
-            } else if let e = entry?.error {
-                placeholder("exclamationmark.triangle", e, .red)
+            } else if let problem = entry?.problemText() {
+                placeholder("exclamationmark.triangle", problem, .red)
             } else {
                 placeholder("hourglass", "Connecting…", .secondary)
             }
@@ -62,7 +60,7 @@ struct FleetMachineDetailView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(Space.page)
         .sheet(isPresented: $showPairing) {
-            PairingSheet(name: pairName) { token in fleet.pair(name: pairName, token: token) }
+            PairingSheet(name: pairName) { token in fleet.poller.pair(name: pairName, token: token) }
         }
     }
 

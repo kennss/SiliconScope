@@ -1,0 +1,326 @@
+//
+//  File:      FleetPoller.swift
+//  Created:   2027-01-01
+//  Updated:   2027-01-01
+//  Developer: Kennt Kim / Calida Lab
+//  Overview:  The fleet aggregator behind both viewers: owns mDNS discovery (FleetDiscovery), holds
+//             the set of machines, and polls each on an interval for its latest MachineMetrics. It
+//             consumes the source-agnostic MachineMetrics boundary, so the transport is swappable
+//             without touching this or any view.
+//  Notes:     No UI framework and no observation here: `@Observable` needs iOS 17 and the iPhone app
+//             runs on iOS 15, so this reports through `onChange` and each app wraps it in what its
+//             views observe (the Mac's is FleetMonitor).
+//             Sources are DYNAMIC — discovery adds/removes them as agents appear/vanish, preserving
+//             a machine's last metrics across a source refresh. `fetch()` is a nonisolated async
+//             function, so it runs OFF the main actor and no transport stalls the UI.
+//             One clock asks every machine at once, so answers land together and the views redraw
+//             once, but no machine waits for another: a silent one is still being asked when the next
+//             tick comes, and that tick skips only it. (Up to v4.9.7 a tick waited for every answer,
+//             so one dead machine slowed all the others to its 6 s timeout.)
+//             Polling runs only while `watching`, the same rule the local monitor follows (#13):
+//             with no view showing fleet data it costs the agents nothing (#71). Discovery keeps
+//             running — it is local mDNS and cheap, and keeps the list ready for when the view
+//             returns. On resume each history gets a gap sample, so a chart doesn't join two readings
+//             an hour apart as if adjacent.
+//             Each GPU has its own trace, keyed by FleetGPU.historyKey (its UUID when the agent sends
+//             one): a box with several cards charts each, and a card missing from a sample is a gap.
+//
+import Foundation
+
+@MainActor
+public final class FleetPoller {
+    /// Which of the poller's values changed.
+    public enum Change: Sendable { case entries, history, local }
+
+    /// Called on the main actor after each change.
+    public var onChange: ((Change) -> Void)?
+
+    public private(set) var entries: [FleetEntry] = []
+    public private(set) var history: [String: [FleetSample]] = [:]   // machine id → rolling samples
+
+    // This Mac — always the first tile in the Fleet overview (before any remote agent). Sampled
+    // locally each tick from `localProvider` (the app wires it to the live monitor), so it's on the
+    // same cadence and history shape as remote agents. Unset in the iPhone app.
+    public private(set) var localMetrics: MachineMetrics?
+    public private(set) var localHistory: [FleetSample] = []
+    public var localProvider: (() -> MachineMetrics?)?
+
+    /// Seconds between ticks. A change takes effect after the current wait.
+    public var interval: TimeInterval
+
+    private static let historyLimit = 120    // 6 min at 3 s
+    private static let lastSeenSaveInterval: TimeInterval = 60
+
+    private let now: () -> Date
+    private let lastSeenStore: FleetLastSeenStore
+    private var lastSeenSaved: [String: Date] = [:]          // pairing key → the time last written
+    private var sampleSeq = 0
+    private var ticker: Task<Void, Never>?
+    private var inFlight: [String: Task<Void, Never>] = [:]  // machine id → the poll it hasn't answered
+    private var discovery: FleetDiscovery?
+
+    public init(interval: TimeInterval = 3, lastSeenStore: FleetLastSeenStore = FleetLastSeenStore(),
+                now: @escaping () -> Date = { Date() }) {
+        self.interval = interval
+        self.lastSeenStore = lastSeenStore
+        self.now = now
+    }
+
+    // MARK: - Running
+
+    /// Whether anyone can see fleet data. Off → no poll runs and every agent connection is closed;
+    /// on → a gap in each chart, then an immediate poll.
+    public var watching = false {
+        didSet {
+            guard watching != oldValue else { return }
+            if watching { resume() } else { pause() }
+        }
+    }
+
+    public func start() {
+        if discovery == nil {
+            discovery = FleetDiscovery { [weak self] sources in self?.setSources(sources) }
+        }
+        discovery?.start()
+    }
+
+    public func stop() {
+        discovery?.stop()
+        watching = false
+    }
+
+    private func resume() {
+        let at = now()
+        for i in entries.indices { entries[i].resumed(at: at) }
+        for id in Array(history.keys) { markGap(id) }
+        if let last = localHistory.last, !last.isGap { localHistory.append(.gap(id: nextSampleID(), at: at)) }
+        onChange?(.entries)
+        onChange?(.history)
+        onChange?(.local)
+        ticker = Task { [weak self] in
+            while !Task.isCancelled {
+                self?.tick()
+                let seconds = self?.interval ?? 3
+                try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            }
+        }
+    }
+
+    private func pause() {
+        ticker?.cancel()
+        ticker = nil
+        for poll in inFlight.values { poll.cancel() }
+        inFlight = [:]
+        for entry in entries where entry.status == .live { saveLastSeen(entry) }
+        FleetSessionPool.shared.closeAll()
+    }
+
+    private func tick() {
+        for entry in entries where inFlight[entry.id] == nil { poll(entry) }
+        sampleLocal()
+    }
+
+    /// Ask one machine now, dropping whatever it was still being asked.
+    private func poll(_ entry: FleetEntry) {
+        let id = entry.id, source = entry.source
+        inFlight[id]?.cancel()
+        inFlight[id] = Task { [weak self] in
+            let result: Result<MachineMetrics, any Error>
+            do { result = .success(try await source.fetch()) } catch { result = .failure(error) }
+            // Cancelled means superseded or no longer watched: its answer is about a question
+            // nobody is asking, and `inFlight` already belongs to someone else.
+            guard !Task.isCancelled, let self else { return }
+            self.inFlight[id] = nil
+            self.apply(result, to: id)
+        }
+    }
+
+    private func apply(_ result: Result<MachineMetrics, any Error>, to id: String) {
+        guard let i = entries.firstIndex(where: { $0.id == id }) else { return }
+        let at = now()
+        var entry = entries[i]
+        let hadReadings = entry.metrics != nil
+        var historyChanged = false
+        switch result {
+        case .success(let m):
+            entry.received(m, at: at)
+            appendHistory(id: id, .init(id: nextSampleID(), at: at, m))
+            historyChanged = true
+            if at.timeIntervalSince(lastSeenSaved[entry.pairingKey] ?? .distantPast) >= Self.lastSeenSaveInterval {
+                saveLastSeen(entry)
+            }
+        case .failure(let e):
+            entry.failed(e, at: at)
+            if hadReadings, entry.metrics == nil {
+                markGap(id)
+                historyChanged = true
+                saveLastSeen(entry)
+            }
+        }
+        // Sorted here because a machine's hostname arrives with its first answer, and the list is
+        // ordered by the name on screen.
+        var updated = entries
+        updated[i] = entry
+        entries = Self.sorted(updated)
+        onChange?(.entries)
+        if historyChanged { onChange?(.history) }
+    }
+
+    // MARK: - Machines
+
+    /// Replace the source set (from discovery), keeping what is known about machines that persist.
+    func setSources(_ sources: [any FleetSource]) {
+        let known = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var askNow: Set<String> = []
+        entries = Self.sorted(sources.map { source in
+            guard var entry = known[source.id] else {
+                askNow.insert(source.id)
+                return FleetEntry(source: source, lastSeen: lastSeenStore.lastSeen(for: source.label))
+            }
+            if Self.asksDifferently(entry.source, source) { askNow.insert(source.id) }
+            entry.source = source
+            return entry
+        })
+        for (id, poll) in inFlight where !entries.contains(where: { $0.id == id }) {
+            poll.cancel()
+            inFlight[id] = nil
+        }
+        onChange?(.entries)
+        guard watching else { return }   // it waits for the view to come back
+        FleetSessionPool.shared.retainOnly(sources.compactMap { $0 as? HTTPFleetSource })
+        for entry in entries where askNow.contains(entry.id) { poll(entry) }
+    }
+
+    /// Whether a rebuilt source would get a different answer, so a poll in flight is out of date: a
+    /// token that has just been read or entered, or a new address. A newly learned certificate pin
+    /// is not one — the poll that learned it is the one about to answer.
+    static func asksDifferently(_ old: any FleetSource, _ new: any FleetSource) -> Bool {
+        guard let old = old as? HTTPFleetSource, let new = new as? HTTPFleetSource else { return false }
+        return old.token != new.token || old.endpoint != new.endpoint
+    }
+
+    /// By the name on screen; the id settles equal names, so two of them can't trade places.
+    private static func sorted(_ list: [FleetEntry]) -> [FleetEntry] {
+        list.sorted {
+            let order = $0.displayName.localizedCaseInsensitiveCompare($1.displayName)
+            return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
+        }
+    }
+
+    /// Give a machine a name of your own, or pass nil/blank to go back to the one it reports.
+    /// Stored against the pairing key, so the token and the pinned certificate are untouched.
+    public func rename(_ nickname: String?, forPairingKey key: String) {
+        FleetNicknameStore.setNickname(nickname, for: key)
+        entries = Self.sorted(entries)
+        onChange?(.entries)
+    }
+
+    /// Store a machine's pairing token; its source is rebuilt with it and asked at once.
+    public func pair(name: String, token: String) {
+        FleetPairingStore.setToken(token, for: name)
+        discovery?.rebuild()
+    }
+
+    /// Forget a machine's pairing token (it reverts to "pairing required").
+    public func unpair(name: String) {
+        FleetPairingStore.removeToken(for: name)
+        // Drop the last snapshot too. Without this the machine keeps displaying the readings it
+        // had a moment ago — numbers we are no longer entitled to fetch — until the next poll
+        // happens to fail.
+        for i in entries.indices where entries[i].pairingKey == name { entries[i].forgotten() }
+        onChange?(.entries)
+        discovery?.rebuild()
+    }
+
+    /// Add an endpoint by address (Tailscale / VPN / cloud, which mDNS can't reach). It appears
+    /// alongside discovered machines and pairs the same way (token + TOFU).
+    public func addManual(name: String, host: String, port: Int) {
+        FleetManualStore.add(ManualEndpoint(name: name, host: host, port: port))
+        discovery?.rebuild()
+    }
+
+    /// Apply a pairing link from an agent installer: store its token under the machine's own name, so
+    /// a machine already found by mDNS pairs on the spot. Only when it ISN'T discovered (off-LAN —
+    /// Tailscale / VPN / cloud) do we also register the address manually, which avoids listing the
+    /// same box twice.
+    public func applyPairingLink(_ link: PairingLink) {
+        FleetPairingStore.setToken(link.token, for: link.name)
+        if !entries.contains(where: { $0.pairingKey == link.name }) {
+            FleetManualStore.add(ManualEndpoint(name: link.name, host: link.host, port: link.port))
+        }
+        discovery?.rebuild()
+    }
+
+    /// Remove a DISCOVERED machine from the list. The agent keeps advertising itself, so this
+    /// records the choice rather than deleting an address, and forgets the pairing so a later
+    /// restore starts clean. Reversible via `restoreHidden` — see FleetHiddenStore.
+    public func removeDiscovered(name: String) {
+        FleetHiddenStore.hide(name)
+        forget(name)
+        discovery?.rebuild()
+    }
+
+    /// Remove a manually-added endpoint and forget its pairing token + cert pin (clean re-add later).
+    public func removeManual(id: String, name: String) {
+        FleetManualStore.remove(id: id)
+        forget(name)
+        history["manual:\(id)"] = nil
+        discovery?.rebuild()
+    }
+
+    private func forget(_ name: String) {
+        FleetPairingStore.removeToken(for: name)
+        FleetPairingStore.removeFingerprint(for: name)
+        lastSeenStore.remove(for: name)
+        lastSeenSaved[name] = nil
+    }
+
+    /// Machines currently hidden from the list, so the UI can offer them back.
+    public var hiddenMachines: [String] { FleetHiddenStore.all() }
+
+    public func restoreHidden(_ name: String) {
+        FleetHiddenStore.unhide(name)
+        discovery?.rebuild()
+    }
+
+    public func restoreAllHidden() {
+        FleetHiddenStore.unhideAll()
+        discovery?.rebuild()
+    }
+
+    private func saveLastSeen(_ entry: FleetEntry) {
+        guard let seen = entry.lastSeen else { return }
+        lastSeenStore.set(seen, for: entry.pairingKey)
+        lastSeenSaved[entry.pairingKey] = seen
+    }
+
+    // MARK: - History
+
+    private func nextSampleID() -> Int {
+        sampleSeq += 1
+        return sampleSeq
+    }
+
+    private func appendHistory(id: String, _ sample: FleetSample) {
+        Self.append(sample, to: &history[id, default: []])
+    }
+
+    private static func append(_ sample: FleetSample, to buffer: inout [FleetSample]) {
+        buffer.append(sample)
+        if buffer.count > historyLimit { buffer.removeFirst(buffer.count - historyLimit) }
+    }
+
+    /// Break a machine's history where its readings stopped, unless it already ends in a break.
+    private func markGap(_ id: String) {
+        guard let last = history[id]?.last, !last.isGap else { return }
+        appendHistory(id: id, .gap(id: nextSampleID(), at: now()))
+    }
+
+    /// Sample This Mac from the live monitor (via localProvider) into localMetrics/localHistory.
+    private func sampleLocal() {
+        guard let m = localProvider?() else { return }
+        localMetrics = m
+        Self.append(.init(id: nextSampleID(), at: now(), m), to: &localHistory)
+        onChange?(.local)
+    }
+}

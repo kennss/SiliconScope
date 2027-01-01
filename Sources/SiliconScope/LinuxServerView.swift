@@ -1,7 +1,7 @@
 //
 //  File:      LinuxServerView.swift
 //  Created:   2026-07-22
-//  Updated:   2026-12-05
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Detail dashboard for a remote LINUX / NVIDIA server — GPU-centric, distinct from the
 //             Mac layout. The header carries the machine's identity (OS, agent, cores, RAM, GPU,
@@ -20,7 +20,7 @@
 //             bars, one per sample: utilisation above, memory in use below. Memory is bars here, not
 //             the line the local Memory card keeps, so the two wells read as one pair on one grid.
 //             The caption's tinted metric word (GPU/VRAM/CPU/RAM) is the legend.
-//             Driven by remote MachineMetrics + FleetMonitor's rolling history.
+//             Driven by remote MachineMetrics + the fleet's rolling history.
 //
 import SwiftUI
 import SiliconScopeCore
@@ -29,8 +29,8 @@ struct LinuxServerView: View {
     let fleet: FleetMonitor
     let machineID: String
 
-    private var entry: FleetMonitor.Entry? { fleet.entries.first { $0.id == machineID } }
-    private var history: [FleetMonitor.Sample] { fleet.history[machineID] ?? [] }
+    private var entry: FleetEntry? { fleet.entries.first { $0.id == machineID } }
+    private var history: [FleetSample] { fleet.history[machineID] ?? [] }
     /// The card chosen among several (FleetGPU.historyKey); the first card until one is picked, or
     /// when the chosen one is no longer reported.
     @State private var chosenGPU: String?
@@ -162,7 +162,7 @@ struct LinuxServerView: View {
                     .lineLimit(1)
             }
             Spacer()
-            if let u = entry?.lastUpdated {
+            if let u = entry?.lastSeen {
                 Text("updated \(u.formatted(date: .omitted, time: .standard))")
                     .font(Theme.font(.caption)).foregroundStyle(.tertiary)
             }

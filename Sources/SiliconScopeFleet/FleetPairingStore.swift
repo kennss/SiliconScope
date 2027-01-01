@@ -1,7 +1,7 @@
 //
 //  File:      FleetPairingStore.swift
 //  Created:   2026-07-22
-//  Updated:   2026-09-05
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Per-machine Fleet security state. The bearer token (secret) lives in the Keychain; the
 //             TOFU TLS cert fingerprint (public — just a hash) lives in UserDefaults. Both are keyed
@@ -16,20 +16,20 @@
 import Foundation
 import Security
 
-enum FleetPairingStore {
+public enum FleetPairingStore {
     private static let service = "ai.calidalab.SiliconScope.fleet-token"
 
     // MARK: - TOFU cert fingerprint (public hash → UserDefaults)
 
-    static func fingerprint(for name: String) -> String? {
+    public static func fingerprint(for name: String) -> String? {
         UserDefaults.standard.string(forKey: "ai.calidalab.SiliconScope.fleet-fp.\(name)")
     }
 
-    static func setFingerprint(_ fingerprint: String, for name: String) {
+    public static func setFingerprint(_ fingerprint: String, for name: String) {
         UserDefaults.standard.set(fingerprint, forKey: "ai.calidalab.SiliconScope.fleet-fp.\(name)")
     }
 
-    static func removeFingerprint(for name: String) {
+    public static func removeFingerprint(for name: String) {
         UserDefaults.standard.removeObject(forKey: "ai.calidalab.SiliconScope.fleet-fp.\(name)")
     }
 
@@ -68,7 +68,7 @@ enum FleetPairingStore {
     /// A machine therefore looks unpaired for the tick between discovery and the token arriving;
     /// `tokenLoaded` then makes discovery rebuild with it. One unauthenticated poll that returns
     /// 401 is the right trade against an app that cannot start.
-    static func token(for name: String) -> String? {
+    public static func token(for name: String) -> String? {
         cacheLock.lock()
         if let hit = cache[name] { cacheLock.unlock(); return hit }
         let alreadyReading = loading.contains(name)
@@ -107,7 +107,7 @@ enum FleetPairingStore {
         return token
     }
 
-    static func setToken(_ token: String, for name: String) {
+    public static func setToken(_ token: String, for name: String) {
         let base: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -121,7 +121,7 @@ enum FleetPairingStore {
         cacheLock.lock(); cache[name] = token; cacheLock.unlock()
     }
 
-    static func removeToken(for name: String) {
+    public static func removeToken(for name: String) {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,

@@ -1,24 +1,23 @@
 //
 //  File:      FleetDiscovery.swift
 //  Created:   2026-07-21
-//  Updated:   2026-09-05
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  mDNS/Bonjour auto-discovery of fleet agents on the LAN. Browses "_sscope-agent._tcp",
-//             resolves each service to host:port, and hands FleetMonitor an https HTTPFleetSource
+//             resolves each service to host:port, and hands FleetPoller an https HTTPFleetSource
 //             per machine — no hardcoded IP/port. It ALSO folds in manually-added off-LAN endpoints
 //             (FleetManualStore: Tailscale / VPN / cloud, which mDNS can't reach), so the source list
 //             is the union of discovered + manual. Security is layered on top identically for both:
 //             the stored bearer token and TOFU cert pin (keyed by display name) are injected on every
 //             (re)build, and the first-seen cert is remembered via onObservedFingerprint.
-//  Notes:     macOS 14+ gates local-network access behind a privacy prompt; the packaged app declares
-//             NSLocalNetworkUsageDescription + NSBonjourServices (see package.sh). Resolution forces
+//  Notes:     iOS, and macOS 15+, gate local-network access behind a privacy prompt; each app declares
+//             NSLocalNetworkUsageDescription + NSBonjourServices (the Mac's are in package.sh). Resolution forces
 //             IPv4 (see resolve()) because Bonjour otherwise yields a zone-less IPv6 link-local that
 //             URLSession can't route. NWBrowser doesn't reliably deliver TXT, so we don't rely on it
 //             — the cert pin is learned on first connect (TOFU) rather than read from a TXT record.
 //
 import Foundation
 import Network
-import SiliconScopeCore
 
 @MainActor
 final class FleetDiscovery {
@@ -35,7 +34,12 @@ final class FleetDiscovery {
     private var cache: [String: DiscoveredAgent] = [:]   // instance name → agent
     /// This Mac's own Bonjour name — skipped in discovery since it's already listed as "This Mac"
     /// (when share mode is on, the local agent would otherwise self-discover as a duplicate).
+    /// Empty on iOS: a phone runs no agent, so there is nothing of its own to skip.
+    #if os(macOS)
     private static let localComputerName = Host.current().localizedName ?? ""
+    #else
+    private static let localComputerName = ""
+    #endif
 
     /// Set while a `tokenLoaded` rebuild is already scheduled, so a burst of token reads coalesces
     /// into one emit rather than one per machine.
@@ -46,7 +50,7 @@ final class FleetDiscovery {
         // A token now arrives asynchronously (FleetPairingStore reads the Keychain off the main
         // thread so it can never stall the UI or the launch). Rebuild when one lands, the same way
         // the TOFU fingerprint already triggers a rebuild on first connect.
-        // Not removed: this object is owned by the app-lifetime FleetMonitor, and the block holds
+        // Not removed: this object is owned by the app-lifetime FleetPoller, and the block holds
         // `self` weakly, so there is neither a cycle nor a dangling observer to clean up.
         NotificationCenter.default.addObserver(
             forName: FleetPairingStore.tokenLoaded, object: nil, queue: .main

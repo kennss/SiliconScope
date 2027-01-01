@@ -1,7 +1,7 @@
 //
 //  File:      FleetOverviewView.swift
 //  Created:   2026-07-22
-//  Updated:   2026-12-05
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  At-a-glance view of every machine at once — an adaptive grid of compact tiles. THIS
 //             MAC is always the first tile (a laptop glyph, taps through to its full dashboard);
@@ -34,12 +34,12 @@ struct FleetOverviewView: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: Space.section)], spacing: Space.section) {
                 if let local = fleet.localMetrics {
                     FleetTile(hostname: local.hostname, metrics: local, history: fleet.localHistory,
-                              needsPairing: false, error: nil, isLocal: true, onTap: onSelectLocal)
+                              status: .live, problem: nil, isLocal: true, onTap: onSelectLocal)
                 }
                 ForEach(fleet.entries) { entry in
                     FleetTile(hostname: entry.displayName,
                               metrics: entry.metrics, history: fleet.history[entry.id] ?? [],
-                              needsPairing: entry.needsPairing, error: entry.error,
+                              status: entry.status, problem: entry.problemText(),
                               isLocal: false, onTap: { onSelect(entry.id) })
                 }
             }
@@ -97,25 +97,23 @@ struct FleetOverviewView: View {
 private struct FleetTile: View {
     let hostname: String
     let metrics: MachineMetrics?
-    let history: [FleetMonitor.Sample]
-    let needsPairing: Bool
-    let error: String?
+    let history: [FleetSample]
+    let status: FleetStatus
+    let problem: String?                 // why there are no readings; nil while there is nothing wrong
     let isLocal: Bool                    // This Mac: a laptop glyph instead of a pairing lock
     let onTap: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.row) {
             HStack(spacing: Space.row) {
-                Circle().fill(statusColor).frame(width: Layout.Dot.status, height: Layout.Dot.status)
+                Circle().fill(status.color).frame(width: Layout.Dot.status, height: Layout.Dot.status)
                 Text(hostname)
                     .font(.system(.callout, design: .monospaced).bold()).lineLimit(1)
                 Spacer()
                 cornerGlyph
             }
 
-            if needsPairing {
-                spacerText("Pairing required", .orange)
-            } else if let m = metrics {
+            if let m = metrics {
                 // A GPU is optional — a Raspberry Pi, CPU-only server or VM has none, and requiring
                 // one here left such a machine stuck on "Connecting…" even though it was reporting
                 // fine (#33). CPU/RAM is what every machine has, so that's the row that always draws.
@@ -167,8 +165,8 @@ private struct FleetTile: View {
                         .foregroundStyle(r.age < 120 ? Theme.text : Theme.faint)
                         .lineLimit(1)
                 }
-            } else if let e = error {
-                spacerText(e, .red)
+            } else if let problem {
+                spacerText(problem, status.color)
             } else {
                 spacerText("Connecting…", .secondary)
             }
@@ -190,8 +188,9 @@ private struct FleetTile: View {
         if isLocal {
             Image(systemName: "laptopcomputer").font(.system(size: Icon.small)).foregroundStyle(.secondary)
         } else {
-            Image(systemName: needsPairing ? "lock.slash" : "lock.fill")
-                .font(.system(size: Icon.small)).foregroundStyle(needsPairing ? .orange : .secondary)
+            let unpaired = status == .pairingRequired
+            Image(systemName: unpaired ? "lock.slash" : "lock.fill")
+                .font(.system(size: Icon.small)).foregroundStyle(unpaired ? .orange : .secondary)
         }
     }
 
@@ -251,16 +250,10 @@ private struct FleetTile: View {
     private func spacerText(_ text: String, _ color: Color) -> some View {
         VStack {
             Spacer()
-            Text(text).font(Theme.font(.caption)).foregroundStyle(color).lineLimit(2)
+            Text(text).font(Theme.font(.caption)).foregroundStyle(color)
+                .multilineTextAlignment(.center).lineLimit(4)
             Spacer()
         }.frame(maxWidth: .infinity)
-    }
-
-    private var statusColor: Color {
-        if needsPairing { return .orange }
-        if metrics != nil { return .green }
-        if error != nil { return .red }
-        return .gray
     }
 
     private func gb(_ bytes: Int64) -> String { String(format: "%.1f GB", Double(bytes) / 1_073_741_824) }

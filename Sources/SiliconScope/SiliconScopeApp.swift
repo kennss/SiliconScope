@@ -1,7 +1,7 @@
 //
 //  File:      SiliconScopeApp.swift
 //  Created:   2026-06-08
-//  Updated:   2026-12-22
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  App entry point. Declares the full dashboard Window and Settings, backed by one
 //             shared SiliconScopeMonitor. The menu-bar items are NOT scenes here — they're AppKit
@@ -118,7 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // This Mac is always the first Fleet-overview tile: feed the live monitor to the fleet
         // aggregator so it samples this Mac on the same cadence as remote agents.
         let fleet = FleetMonitor.shared
-        fleet.localProvider = {
+        fleet.poller.localProvider = {
             let host = Host.current().localizedName ?? ProcessInfo.processInfo.hostName
             let v = ProcessInfo.processInfo.operatingSystemVersion
             let os = "macOS \(v.majorVersion).\(v.minorVersion).\(v.patchVersion)"
@@ -127,7 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // Discovery still starts as early as it safely can: mDNS takes a moment, so machines are
         // already listed by the time the user opens the Devices sidebar.
-        fleet.start()
+        fleet.poller.start()
 
         // Share this Mac to the fleet when enabled (Settings toggle, or SSCOPE_SHARE=1 for dev).
         MacAgentController.shared.configure(monitor: monitor)
@@ -151,7 +151,7 @@ struct SiliconScopeApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var monitor = SiliconScopeMonitor.shared
     // Fleet — machines are discovered automatically via mDNS ("_sscope-agent._tcp"); no hardcoded
-    // endpoints. FleetMonitor owns discovery + polling behind the MachineMetrics boundary.
+    // endpoints. FleetPoller owns discovery + polling behind the MachineMetrics boundary.
     @State private var fleet = FleetMonitor.shared
     // Which device the single window's detail pane shows. Optional to satisfy List(selection:).
     @State private var deviceSelection: DeviceSelection? = .thisMac

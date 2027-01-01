@@ -1,7 +1,7 @@
 //
 //  File:      SiliconScopeRootView.swift
 //  Created:   2026-07-22
-//  Updated:   2026-11-20
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  The single-window shell: a NavigationSplitView with a "Devices" sidebar (This Mac +
 //             every discovered fleet agent) and a detail pane that shows the selected device's
@@ -71,13 +71,13 @@ struct SiliconScopeRootView: View {
                         DeviceSidebarRow(
                             entry: entry,
                             isManual: entry.id.hasPrefix("manual:"),
-                            onUnpair: { fleet.unpair(name: $0) },
+                            onUnpair: { fleet.poller.unpair(name: $0) },
                             onRemove: {
                                 if entry.id.hasPrefix("manual:") {
-                                    fleet.removeManual(id: String(entry.id.dropFirst("manual:".count)),
-                                                       name: entry.source.label)
+                                    fleet.poller.removeManual(id: String(entry.id.dropFirst("manual:".count)),
+                                                              name: entry.pairingKey)
                                 } else {
-                                    fleet.removeDiscovered(name: entry.source.label)
+                                    fleet.poller.removeDiscovered(name: entry.pairingKey)
                                 }
                             },
                             onRename: {
@@ -101,15 +101,16 @@ struct SiliconScopeRootView: View {
                     // Removing a live machine only hides it, so the way back must be visible from
                     // the same place. A row that can disappear with no affordance to restore it is
                     // a trap; this appears only while something is actually hidden.
-                    if !fleet.hiddenMachines.isEmpty {
+                    let hidden = fleet.poller.hiddenMachines
+                    if !hidden.isEmpty {
                         Menu {
-                            ForEach(fleet.hiddenMachines, id: \.self) { name in
-                                Button(name) { fleet.restoreHidden(name) }
+                            ForEach(hidden, id: \.self) { name in
+                                Button(name) { fleet.poller.restoreHidden(name) }
                             }
                             Divider()
-                            Button("Show all") { fleet.restoreAllHidden() }
+                            Button("Show all") { fleet.poller.restoreAllHidden() }
                         } label: {
-                            Label("\(fleet.hiddenMachines.count) removed", systemImage: "eye.slash")
+                            Label("\(hidden.count) removed", systemImage: "eye.slash")
                                 .font(Theme.font(.caption)).frame(maxWidth: .infinity, alignment: .leading)
                                 .contentShape(Rectangle())
                         }
@@ -129,8 +130,8 @@ struct SiliconScopeRootView: View {
             }
             .sheet(isPresented: $showAddMachine) {
                 AddMachineSheet(
-                    onAdd: { name, host, port in fleet.addManual(name: name, host: host, port: port) },
-                    onPairingLink: { fleet.applyPairingLink($0) }
+                    onAdd: { name, host, port in fleet.poller.addManual(name: name, host: host, port: port) },
+                    onPairingLink: { fleet.poller.applyPairingLink($0) }
                 )
             }
             // Renaming is a one-field edit, so it gets a prompt rather than a sheet. Bound to the
@@ -140,7 +141,7 @@ struct SiliconScopeRootView: View {
                                                           set: { if !$0 { renameKey = nil } })) {
                 TextField("Name", text: $renameText)
                 Button("Save") {
-                    if let key = renameKey { fleet.rename(renameText, forPairingKey: key) }
+                    if let key = renameKey { fleet.poller.rename(renameText, forPairingKey: key) }
                     renameKey = nil
                 }
                 Button("Cancel", role: .cancel) { renameKey = nil }
@@ -169,7 +170,7 @@ struct SiliconScopeRootView: View {
             monitor.windowVisible = visible
             windowVisible = visible
         })
-        .onChange(of: fleetOnScreen, initial: true) { _, onScreen in fleet.watching = onScreen }
+        .onChange(of: fleetOnScreen, initial: true) { _, onScreen in fleet.poller.watching = onScreen }
         // This Mac's dashboard demands only what its shown cards read; the other panes demand
         // everything. Waking the loop on a switch means the pane opens on a fresh tick rather than
         // on values carried forward from before the switch.
@@ -183,7 +184,7 @@ struct SiliconScopeRootView: View {
 /// One remote machine in the Devices sidebar: status dot, hostname, lock state, and a one-line
 /// metric summary. Right-click to forget the pairing.
 private struct DeviceSidebarRow: View {
-    let entry: FleetMonitor.Entry
+    let entry: FleetEntry
     let isManual: Bool
     let onUnpair: (String) -> Void
     let onRemove: () -> Void
@@ -191,14 +192,14 @@ private struct DeviceSidebarRow: View {
 
     var body: some View {
         HStack(spacing: Space.row) {
-            Circle().fill(statusColor).frame(width: Layout.Dot.status, height: Layout.Dot.status)
+            Circle().fill(entry.status.color).frame(width: Layout.Dot.status, height: Layout.Dot.status)
             VStack(alignment: .leading, spacing: Space.hair) {
                 HStack(spacing: Space.tight) {
                     Text(entry.displayName)
                         .font(Theme.font(.body)).lineLimit(1)
-                    Image(systemName: entry.needsPairing ? "lock.slash" : "lock.fill")
+                    Image(systemName: needsPairing ? "lock.slash" : "lock.fill")
                         .font(.system(size: Icon.small))
-                        .foregroundStyle(entry.needsPairing ? .orange : .secondary)
+                        .foregroundStyle(needsPairing ? .orange : .secondary)
                 }
                 Text(subtitle).font(Theme.font(.caption)).foregroundStyle(.secondary).lineLimit(1)
             }
@@ -206,12 +207,13 @@ private struct DeviceSidebarRow: View {
         }
         .contentShape(Rectangle())
         .padding(.vertical, Space.hair)
+        .help(entry.problemText() ?? "")   // the row has room for a few words of it
         .contextMenu {
             // Naming is a viewer-side label only — it writes a nickname keyed by the pairing key,
             // never the key itself, so the token and the pinned certificate survive it (#55).
             Button("Rename…") { onRename() }
             Divider()
-            if !entry.needsPairing {
+            if !needsPairing {
                 Button("Forget pairing", role: .destructive) { onUnpair(entry.pairingKey) }
             }
             // Both kinds can be removed, but they mean different things: deleting a manual entry
@@ -229,8 +231,14 @@ private struct DeviceSidebarRow: View {
     /// this row has no space for the age that would keep it honest, and the detail view carries
     /// both together.
     private var subtitle: String {
-        if entry.needsPairing { return "pairing required" }
-        guard let m = entry.metrics else { return "connecting…" }
+        guard let m = entry.metrics else {
+            switch entry.status {
+            case .pairingRequired:    return "pairing required"
+            case .certificateChanged: return "certificate changed"
+            case .noResponse:         return entry.lastSeenText().map { "last seen \($0)" } ?? "no response"
+            case .connecting, .live:  return "connecting…"
+            }
+        }
         var parts: [String] = []
         if let r = m.llm?.rate, r.age < 120 {
             parts.append(String(format: "%.0f tok/s", r.tokensPerSec))
@@ -248,10 +256,5 @@ private struct DeviceSidebarRow: View {
         return parts.joined(separator: "  ·  ")
     }
 
-    private var statusColor: Color {
-        if entry.needsPairing { return .orange }
-        if entry.metrics != nil { return .green }
-        if entry.error != nil { return .red }
-        return .gray
-    }
+    private var needsPairing: Bool { entry.status == .pairingRequired }
 }

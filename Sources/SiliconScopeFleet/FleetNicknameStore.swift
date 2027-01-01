@@ -1,7 +1,7 @@
 //
 //  File:      FleetNicknameStore.swift
 //  Created:   2026-09-05
-//  Updated:   2026-09-05
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  A user-chosen display name for a fleet machine. Purely a presentation layer: the
 //             nickname is stored ALONGSIDE the machine's identity, never in place of it, so naming
@@ -12,16 +12,16 @@
 //             documented as "display label + pairing key", so had the rename edited that field
 //             instead, a renamed machine would have lost its token and its pinned certificate and
 //             come back as unpaired, re-asking for TOFU (#55).
-//             Nicknames are viewer-side and per-user: they live in this Mac's UserDefaults and are
+//             Nicknames are viewer-side and per-user: they live in this device's UserDefaults and are
 //             never sent to the agent, which keeps reporting its own hostname.
 //
 import Foundation
 
-enum FleetNicknameStore {
+public enum FleetNicknameStore {
     private static let prefix = "ai.calidalab.SiliconScope.fleet-nickname."
 
     /// The name this viewer gave the machine, or nil when it has none.
-    static func nickname(for key: String) -> String? {
+    public static func nickname(for key: String) -> String? {
         guard let raw = UserDefaults.standard.string(forKey: prefix + key) else { return nil }
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
@@ -29,7 +29,7 @@ enum FleetNicknameStore {
 
     /// Sets the nickname, or clears it when `name` is nil or blank — so emptying the field in the
     /// rename box restores the machine's own reported name rather than leaving it blank.
-    static func setNickname(_ name: String?, for key: String) {
+    public static func setNickname(_ name: String?, for key: String) {
         let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if trimmed.isEmpty {
             UserDefaults.standard.removeObject(forKey: prefix + key)
@@ -45,7 +45,7 @@ enum FleetNicknameStore {
     /// different string — a Mac advertising "Mark's Mac mini" reports the hostname "mark-mini".
     /// Sorting by a value the user cannot see is indistinguishable from not sorting at all. One
     /// resolved name now feeds both, so the order is always the order of what is on screen.
-    static func displayName(nicknameKey: String, hostname: String?) -> String {
+    public static func displayName(nicknameKey: String, hostname: String?) -> String {
         nickname(for: nicknameKey) ?? hostname ?? nicknameKey
     }
 }

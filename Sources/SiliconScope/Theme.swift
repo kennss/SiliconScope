@@ -1,7 +1,7 @@
 //
 //  File:      Theme.swift
 //  Created:   2026-06-08
-//  Updated:   2026-12-22
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Shared visual language and reusable UI atoms (Card, Bar, KV, Sparkline, the
 //             WellChart / MirroredWellChart bar charts, PopoverButtonStyle), plus the Layout
@@ -671,6 +671,19 @@ extension Bottleneck {
         case .bandwidthBound:   return Theme.heat(0.7)   // a known limiter, expected
         case .thermalThrottled: return Theme.heat(1)
         case .memoryPressured:  return Theme.heat(1)
+        }
+    }
+}
+
+extension FleetStatus {
+    /// The status dot, in the sidebar and on the Fleet tiles. Here, not in SiliconScopeFleet, which
+    /// has no SwiftUI.
+    var color: Color {
+        switch self {
+        case .connecting:                     return .gray
+        case .live:                           return .green
+        case .pairingRequired:                return .orange
+        case .noResponse, .certificateChanged: return .red
         }
     }
 }

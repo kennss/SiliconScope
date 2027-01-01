@@ -31,6 +31,9 @@ anything.
 | **Intel Mac** | CPU, memory, fans and temperatures. |
 | **Windows** | CPU, memory, and an NVIDIA card through the same path Linux uses. |
 
+A machine that stops answering keeps its readings for 15 seconds. After that they are removed and it
+shows **No response** with the time it was last seen.
+
 A reading the machine doesn't have is left out, never shown as zero. A Pi has no GPU card on its
 page; a fanless Mac says *fanless* instead of 0 rpm.
 

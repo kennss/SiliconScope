@@ -1,7 +1,7 @@
 //
 //  File:      FleetManualStore.swift
 //  Created:   2026-07-22
-//  Updated:   2026-07-22
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Persistence for MANUALLY-added fleet endpoints — machines the viewer can't auto-discover
 //             because they aren't on the local subnet: a lab/office GPU box or a cloud instance reached
@@ -12,33 +12,37 @@
 //  Notes:     Stored as a JSON array in UserDefaults (public host:port only — the token lives in the
 //             Keychain via FleetPairingStore, keyed by `name`). `id` = "host:port" (dedup key); `name`
 //             is the display label AND the pairing key, so keep it stable/unique per machine.
-//             The pasted one-line handoff itself is `PairingLink` (Core), shared with the agents.
+//             The pasted one-line handoff itself is `PairingLink`, shared with the agents.
 //
 import Foundation
 
 /// One manually-added agent endpoint (off-LAN: Tailscale / VPN / tunnel / cloud).
-struct ManualEndpoint: Codable, Identifiable, Equatable {
-    let name: String     // display label + pairing key (FleetPairingStore is keyed by this)
-    let host: String     // IP, hostname, or Tailscale MagicDNS name
-    let port: Int
-    var id: String { "\(host):\(port)" }
+public struct ManualEndpoint: Codable, Identifiable, Equatable, Sendable {
+    public let name: String     // display label + pairing key (FleetPairingStore is keyed by this)
+    public let host: String     // IP, hostname, or Tailscale MagicDNS name
+    public let port: Int
+    public var id: String { "\(host):\(port)" }
+
+    public init(name: String, host: String, port: Int) {
+        self.name = name; self.host = host; self.port = port
+    }
 }
 
-enum FleetManualStore {
+public enum FleetManualStore {
     private static let key = "ai.calidalab.SiliconScope.fleet-manual"
 
-    static func all() -> [ManualEndpoint] {
+    public static func all() -> [ManualEndpoint] {
         guard let data = UserDefaults.standard.data(forKey: key),
               let list = try? JSONDecoder().decode([ManualEndpoint].self, from: data) else { return [] }
         return list
     }
 
     /// Add (replacing any entry with the same host:port). Later entries win.
-    static func add(_ e: ManualEndpoint) {
+    public static func add(_ e: ManualEndpoint) {
         save(all().filter { $0.id != e.id } + [e])
     }
 
-    static func remove(id: String) {
+    public static func remove(id: String) {
         save(all().filter { $0.id != id })
     }
 
