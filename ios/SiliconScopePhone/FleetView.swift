@@ -3,10 +3,11 @@
 //  Created:   2027-01-01
 //  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
-//  Overview:  The first page: every machine as a tile, all on one screen, in the order of their names whatever
-//             their state, so a machine is always found in the same place.
+//  Overview:  The first page: every machine as a tile, all on one screen, in the order of their names or the one the
+//             user gave them by dragging, whatever their state, so a machine is always found in the same place.
 //  Notes:     Problems with this device rather than a machine (no Tailscale, no local-network permission) are
-//             said once, above the tiles.
+//             said once, above the tiles. Holding a tile picks it up, so it has no menu: that would open on
+//             holding too. The menu is on the machine's page.
 //
 import SwiftUI
 import SiliconScopeFleet
@@ -22,13 +23,12 @@ struct FleetView: View {
             if fleet.entries.isEmpty {
                 ScrollView { EmptyFleet() }
             } else {
-                TileGrid(items: fleet.entries, isWide: true) { entry, size in
+                TileGrid(items: fleet.entries, isWide: true, onArrange: fleet.poller.arrange) { entry, size in
                     Button { open(entry) } label: {
                         FleetTile(entry: entry, history: fleet.poller.history[entry.id] ?? [],
                                   explanation: fleet.explanation(entry), size: size)
                     }
                     .buttonStyle(.plain)
-                    .contextMenu { MachineActions(fleet: fleet, entry: entry) }
                 }
             }
         }

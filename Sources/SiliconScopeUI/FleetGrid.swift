@@ -23,28 +23,48 @@ public struct FleetGrid: View {
     let local: (metrics: MachineMetrics, history: [FleetSample])?
     let onSelect: (FleetEntry) -> Void
     let onSelectLocal: () -> Void
+    let onArrange: (([FleetEntry]) -> Void)?   // nil → tiles can't be moved
 
     public init(entries: [FleetEntry], history: [String: [FleetSample]],
                 local: (metrics: MachineMetrics, history: [FleetSample])? = nil,
-                onSelect: @escaping (FleetEntry) -> Void, onSelectLocal: @escaping () -> Void = {}) {
+                onSelect: @escaping (FleetEntry) -> Void, onSelectLocal: @escaping () -> Void = {},
+                onArrange: (([FleetEntry]) -> Void)? = nil) {
         self.entries = entries; self.history = history; self.local = local
-        self.onSelect = onSelect; self.onSelectLocal = onSelectLocal
+        self.onSelect = onSelect; self.onSelectLocal = onSelectLocal; self.onArrange = onArrange
     }
 
     public var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: UIScale.scaled(260)), spacing: Space.section)], spacing: Space.section) {
-            if let local {
-                FleetChartTile(hostname: local.metrics.hostname, metrics: local.metrics, history: local.history,
-                               status: .live, problem: nil, isLocal: true, onTap: onSelectLocal)
-            }
-            ForEach(entries) { entry in
-                FleetChartTile(hostname: entry.displayName,
-                               metrics: entry.metrics, history: history[entry.id] ?? [],
-                               status: entry.status, problem: entry.problemText(),
-                               isLocal: false, onTap: { onSelect(entry) })
+        Arranging(entries, slots: slots, onArrange: onArrange, tile: { entry, _ in tile(entry) }) { entries in
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: leastWidth), spacing: Space.section)], spacing: Space.section) {
+                if let local {
+                    FleetChartTile(hostname: local.metrics.hostname, metrics: local.metrics, history: local.history,
+                                   status: .live, problem: nil, isLocal: true, onTap: onSelectLocal)
+                }
+                ForEach(entries) { entry in tile(entry).arranged(entry.id) }
             }
         }
         .padding(Space.page)
+    }
+
+    private var leastWidth: CGFloat { UIScale.scaled(260) }
+
+    /// Where the adaptive columns above put the entries' tiles: as many as fit at their least width, sharing it all.
+    private func slots(in size: CGSize) -> [CGRect] {
+        let gap = Space.section
+        let columns = max(Int((size.width + gap) / (leastWidth + gap)), 1)
+        let width = (size.width - gap * CGFloat(columns - 1)) / CGFloat(columns), height = FleetChartTile.height
+        let first = local == nil ? 0 : 1
+        return entries.indices.map {
+            let (row, column) = ($0 + first).quotientAndRemainder(dividingBy: columns)
+            return CGRect(x: CGFloat(column) * (width + gap), y: CGFloat(row) * (height + gap), width: width, height: height)
+        }
+    }
+
+    private func tile(_ entry: FleetEntry) -> some View {
+        FleetChartTile(hostname: entry.displayName,
+                       metrics: entry.metrics, history: history[entry.id] ?? [],
+                       status: entry.status, problem: entry.problemText(),
+                       isLocal: false, onTap: { onSelect(entry) })
     }
 }
 
@@ -127,7 +147,7 @@ private struct FleetChartTile: View {
             }
         }
         .padding(Space.section)
-        .frame(height: tileHeight, alignment: .top)
+        .frame(height: Self.height, alignment: .top)
         .background(RoundedRectangle(cornerRadius: Radius.card).fill(.quaternary.opacity(0.4)))
         .contentShape(Rectangle())
         .onTapGesture(perform: onTap)
@@ -135,7 +155,7 @@ private struct FleetChartTile: View {
 
     /// All tiles share one height; the charts flex to fill, so a 2-chart (Linux) and a 3-chart
     /// (Apple, incl. ANE/Bandwidth) tile are the same size with no dead space.
-    private var tileHeight: CGFloat { UIScale.scaled(246) }
+    static var height: CGFloat { UIScale.scaled(246) }
     /// GPU caption lines a tile has room for on a box with more than two cards.
     private static let gpuLines = 4
 

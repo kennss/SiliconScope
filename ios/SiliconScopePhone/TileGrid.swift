@@ -15,6 +15,7 @@ import SiliconScopeUI
 struct TileGrid<Item: Identifiable, Tile: View>: View {
     let items: [Item]
     let isWide: Bool
+    var onArrange: (([Item]) -> Void)? = nil   // nil → the tiles stay where they are
     @ViewBuilder let tile: (Item, CGSize) -> Tile
 
     private static var gap: CGFloat { 8 }
@@ -22,28 +23,36 @@ struct TileGrid<Item: Identifiable, Tile: View>: View {
 
     var body: some View {
         GeometryReader { geo in
-            let columns = self.columns(in: geo.size)
-            let rows = stride(from: 0, to: items.count, by: columns).map { Row(items: Array(items[$0..<min($0 + columns, items.count)])) }
-            let share = (geo.size.height - Self.gap * CGFloat(rows.count - 1)) / CGFloat(max(rows.count, 1))
-            let height = max(share, Self.leastHeight)
-            let grid = VStack(spacing: Self.gap) {
-                ForEach(rows) { row in
-                    HStack(spacing: Self.gap) {
-                        // A short last row shares the width among the tiles it has.
-                        let width = (geo.size.width - Self.gap * CGFloat(row.items.count - 1)) / CGFloat(row.items.count)
-                        ForEach(row.items) { item in
-                            tile(item, CGSize(width: width, height: height)).frame(width: width, height: height)
-                        }
+            let slots = self.slots(in: geo.size)
+            let height = slots.last?.maxY ?? 0
+            // One list, each tile put in its slot: in rows of their own, a tile that changes rows would be a new one.
+            let grid = Arranging(items, slots: { _ in slots }, onArrange: onArrange, tile: tile) { items in
+                ZStack(alignment: .topLeading) {
+                    ForEach(Array(zip(items, slots)), id: \.0.id) { item, slot in
+                        tile(item, slot.size)
+                            .frame(width: slot.width, height: slot.height)
+                            .arranged(item.id)
+                            .offset(x: slot.minX, y: slot.minY)
                     }
                 }
+                .frame(width: geo.size.width, height: height, alignment: .topLeading)
             }
-            if height > share { ScrollView { grid } } else { grid }
+            if height > geo.size.height + 0.5 { ScrollView { grid } } else { grid }
         }
     }
 
-    private struct Row: Identifiable {
-        let items: [Item]
-        var id: Item.ID { items[0].id }
+    /// Where each tile goes: rows that fill the height, but no lower than can be read.
+    private func slots(in size: CGSize) -> [CGRect] {
+        let columns = self.columns(in: size)
+        let rows = (items.count + columns - 1) / columns
+        let height = max((size.height - Self.gap * CGFloat(rows - 1)) / CGFloat(max(rows, 1)), Self.leastHeight)
+        return items.indices.map { i in
+            // A short last row shares the width among the tiles it has.
+            let inRow = CGFloat(min(columns, items.count - i / columns * columns))
+            let width = (size.width - Self.gap * (inRow - 1)) / inRow
+            return CGRect(x: (width + Self.gap) * CGFloat(i % columns), y: (height + Self.gap) * CGFloat(i / columns),
+                          width: width, height: height)
+        }
     }
 
     private func columns(in size: CGSize) -> Int {

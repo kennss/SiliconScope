@@ -59,6 +59,7 @@ public final class FleetPoller {
 
     private let now: () -> Date
     private let lastSeenStore: FleetLastSeenStore
+    private let orderStore: FleetOrderStore
     private let remembersMachines: Bool
     private var lastSeenSaved: [String: Date] = [:]          // pairing key → the time last written
     private var sampleSeq = 0
@@ -69,9 +70,10 @@ public final class FleetPoller {
     /// `remembersMachines`: list a paired machine when it isn't advertised here, at the Tailscale
     /// address it reported or else its last one on the LAN — for a viewer that is opened for a moment and carried away from the network.
     public init(interval: TimeInterval = 3, lastSeenStore: FleetLastSeenStore = FleetLastSeenStore(),
-                remembersMachines: Bool = false, now: @escaping () -> Date = { Date() }) {
+                orderStore: FleetOrderStore = FleetOrderStore(), remembersMachines: Bool = false, now: @escaping () -> Date = { Date() }) {
         self.interval = interval
         self.lastSeenStore = lastSeenStore
+        self.orderStore = orderStore
         self.remembersMachines = remembersMachines
         self.now = now
     }
@@ -186,7 +188,7 @@ public final class FleetPoller {
         // ordered by the name on screen.
         var updated = entries
         updated[i] = entry
-        entries = Self.sorted(updated)
+        entries = sorted(updated)
         onChange?(.entries)
         if historyChanged { onChange?(.history) }
         if case .success(let m) = result, learnTailnetAddress(m.tailnetAddress, name: entry.pairingKey) {
@@ -220,7 +222,7 @@ public final class FleetPoller {
     func setSources(_ sources: [any FleetSource]) {
         let known = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var askNow: Set<String> = []
-        entries = Self.sorted(sources.map { source in
+        entries = sorted(sources.map { source in
             guard var entry = known[source.id] else {
                 askNow.insert(source.id)
                 markGap(source.id)   // back after an absence: its chart must not join up across it
@@ -249,19 +251,30 @@ public final class FleetPoller {
         return old.token != new.token || old.endpoint != new.endpoint
     }
 
-    /// By the name on screen; the id settles equal names, so two of them can't trade places.
-    private static func sorted(_ list: [FleetEntry]) -> [FleetEntry] {
-        list.sorted {
+    /// In the order the user gave them; one without a place comes after those, by the name on screen. The id settles
+    /// equal names, so two of them can't trade places.
+    private func sorted(_ list: [FleetEntry]) -> [FleetEntry] {
+        let places = Dictionary(zip(orderStore.names, 0...), uniquingKeysWith: { first, _ in first })
+        return list.sorted {
+            let (a, b) = (places[$0.pairingKey] ?? .max, places[$1.pairingKey] ?? .max)
+            if a != b { return a < b }
             let order = $0.displayName.localizedCaseInsensitiveCompare($1.displayName)
             return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
         }
+    }
+
+    /// Keep the machines in this order, on this device only. The Mac app doesn't offer it.
+    public func arrange(_ machines: [FleetEntry]) {
+        orderStore.arrange(machines.map(\.pairingKey))
+        entries = sorted(entries)
+        onChange?(.entries)
     }
 
     /// Give a machine a name of your own, or pass nil/blank to go back to the one it reports.
     /// Stored against the pairing key, so the token and the pinned certificate are untouched.
     public func rename(_ nickname: String?, forPairingKey key: String) {
         FleetNicknameStore.setNickname(nickname, for: key)
-        entries = Self.sorted(entries)
+        entries = sorted(entries)
         onChange?(.entries)
     }
 
@@ -313,6 +326,7 @@ public final class FleetPoller {
         }
         FleetManualStore.remove(name: name)
         FleetRememberedStore.forget(name: name)
+        orderStore.remove(name)
         forget(name)
         history[name] = nil
         onChange?(.history)

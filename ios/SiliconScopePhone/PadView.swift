@@ -105,7 +105,7 @@ struct PadView: View {
                 FleetNotices(fleet: fleet).padding(.horizontal, Space.page)
                 ScrollView {
                     if fleet.entries.isEmpty { EmptyFleet().padding(Space.page) }
-                    else { FleetGrid(entries: fleet.entries, history: fleet.poller.history, onSelect: { fleet.page = $0.id }) }
+                    else { FleetGrid(entries: fleet.entries, history: fleet.poller.history, onSelect: { fleet.page = $0.id }, onArrange: fleet.poller.arrange) }
                 }
             }
             .foregroundStyle(Theme.text)

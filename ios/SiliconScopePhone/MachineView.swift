@@ -111,7 +111,7 @@ private struct PageDots: View {
     }
 }
 
-/// What can be done to a machine: from its tile's long press and from its page.
+/// What can be done to a machine: from its page, and from its row in the iPad's list.
 struct MachineActions: View {
     let fleet: FleetModel
     let entry: FleetEntry

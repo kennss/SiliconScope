@@ -75,7 +75,7 @@ final class FleetPollerTests: XCTestCase {
 
     private func makePoller(interval: TimeInterval = 0.02) -> FleetPoller {
         FleetPoller(interval: interval, lastSeenStore: FleetLastSeenStore(defaults: defaults),
-                    now: { [unowned self] in self.clock })
+                    orderStore: FleetOrderStore(defaults: defaults), now: { [unowned self] in self.clock })
     }
 
     private func wait(_ what: String, until done: () -> Bool) async throws {
@@ -242,5 +242,50 @@ final class FleetPollerTests: XCTestCase {
         } catch {
             XCTAssertTrue(error is CancellationError, "got \(error)")
         }
+    }
+
+    // MARK: - The user's own order
+
+    private func list(_ names: String..., in poller: FleetPoller) {
+        poller.setSources(names.map { FakeSource($0, FakeAgent()) })
+    }
+
+    private func arrange(_ names: String..., in poller: FleetPoller) {
+        poller.arrange(names.compactMap { name in poller.entries.first { $0.id == name } })
+    }
+
+    func testMachinesKeepTheOrderTheUserGaveThem() {
+        let poller = makePoller()
+        list("c", "a", "b", in: poller)
+        XCTAssertEqual(poller.entries.map(\.id), ["a", "b", "c"], "by name until there is an order")
+        var changes = 0
+        poller.onChange = { if $0 == .entries { changes += 1 } }
+        arrange("c", "a", "b", in: poller)
+        XCTAssertEqual(poller.entries.map(\.id), ["c", "a", "b"])
+        XCTAssertEqual(changes, 1)
+        list("a", "aa", "b", "c", in: poller)
+        XCTAssertEqual(poller.entries.map(\.id), ["c", "a", "b", "aa"], "a new machine comes last")
+
+        let again = makePoller()
+        list("a", "b", "c", in: again)
+        XCTAssertEqual(again.entries.map(\.id), ["c", "a", "b"], "remembered between launches")
+    }
+
+    func testAMachineThatIsAwayKeepsItsPlace() {
+        let poller = makePoller()
+        list("a", "b", "c", "d", in: poller)
+        arrange("d", "c", "b", "a", in: poller)
+        list("a", "b", in: poller)
+        XCTAssertEqual(poller.entries.map(\.id), ["b", "a"])
+        arrange("a", "b", in: poller)
+        list("a", "b", "c", "d", in: poller)
+        XCTAssertEqual(poller.entries.map(\.id), ["d", "c", "a", "b"], "behind the machine they were behind")
+    }
+
+    func testARemovedMachineLosesItsPlace() {
+        let store = FleetOrderStore(defaults: defaults)
+        store.arrange(["d", "c", "a", "b"])
+        store.remove("d")
+        XCTAssertEqual(store.names, ["c", "a", "b"])
     }
 }
