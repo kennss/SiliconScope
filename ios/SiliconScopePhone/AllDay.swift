@@ -1,7 +1,7 @@
 //
 //  File:      AllDay.swift
 //  Created:   2027-01-02
-//  Updated:   2027-01-01
+//  Updated:   2027-01-02
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  What "Keep screen on" brings for a device that stands on a desk all day. An OLED display keeps a mark of a picture that
 //             stays on it, the sooner the brighter it is. So the page moves a few points once a minute, the system's bars, which an app

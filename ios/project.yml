@@ -1,7 +1,7 @@
 #
 #  File:      project.yml
 #  Created:   2027-01-01
-#  Updated:   2027-01-01
+#  Updated:   2027-01-02
 #  Developer: Kennt Kim / Calida Lab
 #  Overview:  XcodeGen spec of the iPhone and iPad app: a view-only screen for the machines of a fleet. Its
 #             transport, pairing and polling are this repository's SiliconScopeFleet, its colours
@@ -24,7 +24,7 @@ settings:
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: 8677QL77VJ
     MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    CURRENT_PROJECT_VERSION: "2"
 packages:
   SiliconScope:
     path: ..
