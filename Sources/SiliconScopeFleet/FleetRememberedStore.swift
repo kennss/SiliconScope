@@ -3,36 +3,48 @@
 //  Created:   2027-01-01
 //  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
-//  Overview:  The address each paired machine last had on the local network, so a viewer that opens anew
-//             each time (the iPhone app) can list it and ask it at once, before mDNS answers, and can say
-//             "No response" about a machine that is off or far away instead of leaving it out.
+//  Overview:  The addresses a viewer has learned for each paired machine, for one that opens anew each time
+//             (the iPhone app): where it last was on the local network (`lan`), so it can be listed and asked at
+//             once, before mDNS answers; and where it says it is on Tailscale (`tailnet`), so a machine paired at
+//             home is reached from elsewhere too.
 //  Notes:     Used only by a poller made with `remembersMachines`. Only paired machines are remembered: an
-//             unpaired one is just something on the network. A JSON array in UserDefaults, like
-//             FleetManualStore, but never typed by the user and always the weaker address (FleetAddress).
+//             unpaired one is just something on the network. JSON arrays in UserDefaults, like FleetManualStore,
+//             but never typed by the user (FleetAddress says which address wins).
 //
 import Foundation
 
-enum FleetRememberedStore {
-    private static let key = "ai.calidalab.SiliconScope.fleet-remembered"
+struct FleetRememberedStore: Sendable {
+    static let lan = FleetRememberedStore(key: "ai.calidalab.SiliconScope.fleet-remembered")
+    static let tailnet = FleetRememberedStore(key: "ai.calidalab.SiliconScope.fleet-tailnet")
 
-    static func all() -> [ManualEndpoint] {
+    private let key: String
+
+    /// Forget a machine in both.
+    static func forget(name: String) {
+        lan.remove(name: name)
+        tailnet.remove(name: name)
+    }
+
+    func all() -> [ManualEndpoint] {
         guard let data = UserDefaults.standard.data(forKey: key),
               let list = try? JSONDecoder().decode([ManualEndpoint].self, from: data) else { return [] }
         return list
     }
 
-    /// Writes only when the address changed; this is called on every discovery event.
-    static func set(_ e: ManualEndpoint) {
+    /// Writes only when the address changed, and says whether it did; this is called all the time.
+    @discardableResult
+    func set(_ e: ManualEndpoint) -> Bool {
         let list = all()
-        guard !list.contains(e) else { return }
+        guard !list.contains(e) else { return false }
         save(list.filter { $0.name != e.name } + [e])
+        return true
     }
 
-    static func remove(name: String) {
+    func remove(name: String) {
         save(all().filter { $0.name != name })
     }
 
-    private static func save(_ list: [ManualEndpoint]) {
+    private func save(_ list: [ManualEndpoint]) {
         if let data = try? JSONEncoder().encode(list) { UserDefaults.standard.set(data, forKey: key) }
     }
 }

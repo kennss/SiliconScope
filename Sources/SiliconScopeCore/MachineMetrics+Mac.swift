@@ -1,7 +1,7 @@
 //
 //  File:      MachineMetrics+Mac.swift
 //  Created:   2026-07-22
-//  Updated:   2026-11-20
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Maps a local Apple-Silicon live snapshot (SystemSnapshot + CPUTopology) into the
 //             source-agnostic MachineMetrics wire schema, so a Mac can serve itself to the fleet the
@@ -28,7 +28,8 @@ public extension MachineMetrics {
                     mediaPeakGBs: Double,
                     bandwidthPeakGBs: Double,
                     gpuClockPeakMHz: Double,
-                    tokenRate: FleetTokenRate? = nil) -> MachineMetrics {
+                    tokenRate: FleetTokenRate? = nil,
+                    tailnetAddress: String? = nil) -> MachineMetrics {
         let eCores = topology?.eCoreCount ?? 0
         let pCores = topology?.pCoreCount ?? 0
         let coreDivisor = Double(max(eCores + pCores, 1))
@@ -189,7 +190,8 @@ public extension MachineMetrics {
             // the fleet describes both in one vocabulary. nil when no runtime publishes one.
             gpus: gpus, llm: tokenRate.map { FleetLLM(ollama: nil, rate: $0) }, apple: apple,
             disks: disks, thermal: thermal, io: io,
-            aiRuntime: aiRuntime, processes: Self.reportedProcesses(s.processes), battery: battery
+            aiRuntime: aiRuntime, processes: Self.reportedProcesses(s.processes), battery: battery,
+            tailnetAddress: tailnetAddress
         )
     }
 

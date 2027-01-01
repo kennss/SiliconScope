@@ -1,7 +1,7 @@
 //
 //  File:      main.go
 //  Created:   2026-07-21
-//  Updated:   2026-10-21
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  SiliconScope fleet agent (Linux, Windows). Prints ONE MachineMetrics JSON to stdout,
 //             or with --serve answers GET /metrics over TLS with a bearer token and advertises
@@ -10,7 +10,8 @@
 //             to a static single binary: CGO_ENABLED=0 GOOS=linux go build.
 //  Notes:     What a sample contains is package collect's (agent/collect), which SiliconDesk's
 //             host also links. This file is only the program around it: flags, the server, mDNS.
-//             The serving side — token, TLS, the config dir — is security.go; gzip is compress.go.
+//             The serving side — token, TLS, the config dir — is security.go; gzip is compress.go;
+//             the Tailscale address sent with each answer is tailnet.go.
 //             DOCKER_HOST is read here and passed to the collector, so the service can point it at
 //             a read-only socket proxy.
 //
@@ -33,7 +34,7 @@ import (
 	"github.com/kennss/SiliconScope/agent/collect"
 )
 
-const agentVersion = "1.5.3"
+const agentVersion = "1.6.0"
 
 func main() {
 	serve := flag.String("serve", "", "run an HTTPS server on this addr (e.g. :7799) exposing GET /metrics (token-protected), instead of printing one snapshot and exiting")
@@ -91,9 +92,12 @@ func runServer(addr string, collector *collect.Collector) {
 		os.Exit(1)
 	}
 
+	tailnet := &tailnetReporter{}
+	go tailnet.run(context.Background(), addr)
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("/metrics", requireToken(token, func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, r, collector.Collect(r.Context()))
+		writeJSON(w, r, served{collector.Collect(r.Context()), tailnet.address()})
 	}))
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("ok"))

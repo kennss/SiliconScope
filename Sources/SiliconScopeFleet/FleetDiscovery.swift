@@ -19,6 +19,8 @@
 //             Each machine is resolved on its own, with a limit, and tried again while it stays
 //             advertised. (Up to v4.9.7 they were resolved one after another without a limit, so one
 //             machine that was off but still advertised kept all the others out of the list.)
+//             An address found here can go stale while the machine stays advertised (a new DHCP lease, the
+//             cable between a phone and a Mac unplugged), so one that doesn't answer is looked up again.
 //
 import Foundation
 import Network
@@ -34,8 +36,10 @@ final class FleetDiscovery {
     private let onBlocked: (Bool) -> Void
 
     private var browser: NWBrowser?
-    private var advertised: Set<String> = []              // instance names on this network now
+    private var path: NWPathMonitor?
+    private var advertised: [String: NWEndpoint] = [:]    // instance name → its service on this network now
     private var resolved: [String: FleetAddress] = [:]    // instance name → its address here
+    private var doubted: Set<String> = []                 // resolved, but no longer found there
     private var resolving: [String: Task<Void, Never>] = [:]
     /// This Mac's own Bonjour name — skipped in discovery since it's already listed as "This Mac"
     /// (when share mode is on, the local agent would otherwise self-discover as a duplicate).
@@ -50,8 +54,8 @@ final class FleetDiscovery {
     /// into one emit rather than one per machine.
     private var rebuildScheduled = false
 
-    /// `remembers`: keep listing a paired machine at its last address here when it isn't advertised
-    /// (FleetRememberedStore). `onBlocked` says whether the system refuses local-network access.
+    /// `remembers`: keep listing a paired machine when it isn't advertised here, at the address it
+    /// reported on Tailscale or last had on this network (FleetRememberedStore). `onBlocked` says whether the system refuses local-network access.
     init(serviceType: String = "_sscope-agent._tcp", remembers: Bool = false,
          resolveLimit: TimeInterval = 5, retryDelay: TimeInterval = 2,
          onBlocked: @escaping (Bool) -> Void = { _ in },
@@ -100,7 +104,23 @@ final class FleetDiscovery {
         }
         b.start(queue: .main)
         browser = b
+        if remembers { watchNetwork() }
         emit()   // surface known addresses immediately, before any mDNS result arrives
+    }
+
+    /// Which address is best depends on whether Tailscale is up, so choose again when this device's
+    /// network changes: leaving the Wi-Fi, or Tailscale connecting after the app was opened.
+    private func watchNetwork() {
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                for name in self.advertised.keys { self.startResolving(name) }
+                self.rebuild()
+            }
+        }
+        monitor.start(queue: .main)
+        path = monitor
     }
 
     /// Stops browsing and forgets what was found: by the next `start` this device may be on another
@@ -108,10 +128,13 @@ final class FleetDiscovery {
     func stop() {
         browser?.cancel()
         browser = nil
+        path?.cancel()
+        path = nil
         for task in resolving.values { task.cancel() }
         resolving = [:]
-        advertised = []
+        advertised = [:]
         resolved = [:]
+        doubted = []
     }
 
     /// The user refused local-network access, or hasn't answered the prompt yet: the browser waits
@@ -125,7 +148,10 @@ final class FleetDiscovery {
     func rebuild() { emit() }
 
     /// Whether a machine of this name is advertised on this network now.
-    func isAdvertised(_ name: String) -> Bool { advertised.contains(name) }
+    func isAdvertised(_ name: String) -> Bool { advertised[name] != nil }
+
+    /// Whether no machine at all is advertised here: most likely this isn't the network they are on.
+    var findsNothingHere: Bool { advertised.isEmpty }
 
     /// The host a machine of this name has on this network now.
     func hostHere(_ name: String) -> String? { resolved[name]?.host }
@@ -137,16 +163,28 @@ final class FleetDiscovery {
             if name == Self.localComputerName { continue }   // skip ourselves; This Mac is already listed
             endpoints[name] = r.endpoint
         }
-        advertised = Set(endpoints.keys)
+        advertised = endpoints
         for (name, task) in resolving where endpoints[name] == nil {
             task.cancel()
             resolving[name] = nil
         }
         resolved = resolved.filter { endpoints[$0.key] != nil }
-        for (name, endpoint) in endpoints where resolved[name] == nil && resolving[name] == nil {
-            resolving[name] = Task { [weak self] in await self?.keepResolving(name, endpoint) }
-        }
+        doubted = doubted.filter { endpoints[$0] != nil }
+        for name in endpoints.keys where resolved[name] == nil && resolving[name] == nil { startResolving(name) }
         emit()
+    }
+
+    /// A machine was asked at `host` and didn't answer. If that is where it was found here, look it up
+    /// again: it may have moved. It keeps being asked there until something better is known.
+    func didNotAnswer(_ name: String, at host: String) {
+        guard resolving[name] == nil, hostHere(name) == host else { return }
+        startResolving(name)
+    }
+
+    private func startResolving(_ name: String) {
+        guard let endpoint = advertised[name] else { return }
+        resolving[name]?.cancel()
+        resolving[name] = Task { [weak self] in await self?.keepResolving(name, endpoint) }
     }
 
     /// Resolve one machine, trying again until it answers or is no longer advertised. Soon at first,
@@ -158,11 +196,15 @@ final class FleetDiscovery {
             let found = await Self.resolve(endpoint, within: resolveLimit)
             guard !Task.isCancelled else { return }   // `resolving[name]` may already be another task
             if let (host, port) = found {
+                let address = FleetAddress(name: name, host: host, port: port)
+                let changed = resolved[name] != address || doubted.contains(name)
                 resolving[name] = nil
-                resolved[name] = FleetAddress(name: name, host: host, port: port)
-                emit()
+                resolved[name] = address
+                doubted.remove(name)
+                if changed { emit() }
                 return
             }
+            if resolved[name] != nil, doubted.insert(name).inserted { emit() }
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
             delay = min(delay * 2, 300)
         }
@@ -173,15 +215,25 @@ final class FleetDiscovery {
     private func emit() {
         let hidden = Set(FleetHiddenStore.all())
         if remembers {
-            for a in resolved.values where !hidden.contains(a.name) && FleetPairingStore.token(for: a.name) != nil {
-                FleetRememberedStore.set(ManualEndpoint(name: a.name, host: a.host, port: a.port))
+            for a in resolved.values where !hidden.contains(a.name) && !Self.isLinkLocal(a.host)
+                && FleetPairingStore.token(for: a.name) != nil {
+                FleetRememberedStore.lan.set(ManualEndpoint(name: a.name, host: a.host, port: a.port))
             }
         }
-        let addresses = FleetAddress.list(discovered: Array(resolved.values), added: FleetManualStore.all(),
-                                          remembered: remembers ? FleetRememberedStore.all() : [],
-                                          hidden: hidden)
+        // One that isn't found where it was ranks below any other address it has, and is still better than
+        // none: a machine that was switched off stays on the list, as "No response".
+        let found = resolved.values.filter { !doubted.contains($0.name) }
+        let stale = resolved.values.filter { doubted.contains($0.name) }
+            .map { ManualEndpoint(name: $0.name, host: $0.host, port: $0.port) }
+        let addresses = FleetAddress.list(discovered: found, added: FleetManualStore.all(),
+                                          reported: remembers ? FleetRememberedStore.tailnet.all() : [],
+                                          remembered: stale + (remembers ? FleetRememberedStore.lan.all() : []),
+                                          hidden: hidden, tailnetIsUp: remembers && Tailnet.isUp)
         onChange(addresses.compactMap { source(for: $0) })
     }
+
+    /// An address on a cable or an unconfigured network: good while it lasts, never worth remembering.
+    private static func isLinkLocal(_ host: String) -> Bool { host.hasPrefix("169.254.") }
 
     /// The https source for one machine. Its name is its id, its label and its security key, so it
     /// stays the same machine, with its history, when its address changes.

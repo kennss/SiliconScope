@@ -22,11 +22,11 @@ struct FleetListView: View {
                 LazyVStack(spacing: 8) {
                     if fleet.localNetworkBlocked { localNetworkNotice }
                     if fleet.tailscaleIsOff {
-                        NoticeRow(text: "Tailscale is off. Machines added by their Tailscale address can't be reached.")
+                        NoticeRow(text: "Tailscale is off, so machines away from this network can't be reached.")
                     }
                     ForEach(fleet.entries) { entry in
                         MachineRow(entry: entry,
-                                   waitsForTailscale: fleet.tailscaleIsOff && FleetModel.isBehindTailscale(entry))
+                                   waitsForTailscale: fleet.tailscaleIsOff && fleet.poller.waitsForTailnet(entry))
                             .contentShape(Rectangle())
                             .onTapGesture { if entry.status == .pairingRequired { fleet.sheet = .pair(entry) } }
                             .contextMenu { actions(for: entry) }

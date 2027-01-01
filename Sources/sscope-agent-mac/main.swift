@@ -1,7 +1,7 @@
 //
 //  File:      main.swift
 //  Created:   2026-07-22
-//  Updated:   2026-12-11
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Headless SiliconScope fleet agent for a Mac (launchd / CLI). Samples this Mac's live
 //             metrics via Core's SystemSampler once a second, maps them to MachineMetrics, and serves
@@ -33,7 +33,8 @@ import SiliconScopeCore
 // a bound (#95); the M3 Ultra's second-die CPU temperatures (#94).
 // 1.4.5: the sample loop drains an autorelease pool every pass. Without it the agent kept every
 // spawned tool's pipe open and, after hours to days, refused every TLS handshake.
-private let agentVersion = "1.4.5"
+// 1.5.0: says where it is reached over Tailscale, so a viewer paired at home finds it from elsewhere.
+private let agentVersion = "1.5.0"
 private let defaultPort: UInt16 = 7799
 
 /// What the local AI runtime's API last said, and which runtimes the sample loop last saw — shared
@@ -190,7 +191,9 @@ final class SampleLoop: @unchecked Sendable {
 
     func ingest(_ snap: SystemSnapshot, dt: Double) { engine.ingest(snap, dt: dt) }
 
-    func payload(_ snap: SystemSnapshot, now: Date, rate: FleetTokenRate?) -> MachineMetrics {
+    /// `tailnetAddress` is for a server: a one-shot sample is not reached anywhere.
+    func payload(_ snap: SystemSnapshot, now: Date, rate: FleetTokenRate?,
+                 tailnetAddress: String? = nil) -> MachineMetrics {
         MachineMetrics.mac(
             snapshot: snap, topology: topology, hostname: hostname, machineId: machineId,
             osName: osName, agentVersion: agentVersion,
@@ -198,7 +201,7 @@ final class SampleLoop: @unchecked Sendable {
             anePeakWatts: engine.anePeakWatts, mediaPeakGBs: engine.mediaPeakGBs,
             bandwidthPeakGBs: engine.bandwidthPeakGBs,
             gpuClockPeakMHz: engine.gpuClockPeakMHz,
-            tokenRate: rate
+            tokenRate: rate, tailnetAddress: tailnetAddress
         )
     }
 }
@@ -257,7 +260,8 @@ sampleQueue.async {
         loop.ingest(snap, dt: dt)
         let payload = loop.payload(snap, now: now,
                                    rate: tokenRate.latest(llamaCppPort: snap.aiRuntime.llamaCppPort,
-                                                          lmStudioRunning: snap.aiRuntime.isLMStudioRunning))
+                                                          lmStudioRunning: snap.aiRuntime.isLMStudioRunning),
+                                   tailnetAddress: Tailnet.reachableAt(port: Int(port)))
         if let d = try? JSONEncoder().encode(payload) { cache.set(d) }
         Thread.sleep(forTimeInterval: 0.8)   // total cadence ≈ 1 s
     } }

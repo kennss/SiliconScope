@@ -63,8 +63,8 @@ public final class FleetPoller {
     private var inFlight: [String: Task<Void, Never>] = [:]  // machine id → the poll it hasn't answered
     private var discovery: FleetDiscovery?
 
-    /// `remembersMachines`: list a paired machine at its last known LAN address when it isn't
-    /// advertised here — for a viewer that is opened for a moment and carried away from the network.
+    /// `remembersMachines`: list a paired machine when it isn't advertised here, at the Tailscale
+    /// address it reported or else its last one on the LAN — for a viewer that is opened for a moment and carried away from the network.
     public init(interval: TimeInterval = 3, lastSeenStore: FleetLastSeenStore = FleetLastSeenStore(),
                 remembersMachines: Bool = false, now: @escaping () -> Date = { Date() }) {
         self.interval = interval
@@ -172,6 +172,7 @@ public final class FleetPoller {
                 historyChanged = true
                 saveLastSeen(entry)
             }
+            lookAgain(for: entry, after: e)
         }
         // Sorted here because a machine's hostname arrives with its first answer, and the list is
         // ordered by the name on screen.
@@ -180,6 +181,28 @@ public final class FleetPoller {
         entries = Self.sorted(updated)
         onChange?(.entries)
         if historyChanged { onChange?(.history) }
+        if case .success(let m) = result { learnTailnetAddress(from: m, name: entry.pairingKey) }
+    }
+
+    /// Nothing, or a stranger, answered at a machine's address on this network: it may have moved.
+    private func lookAgain(for entry: FleetEntry, after error: any Error) {
+        switch error as? FleetFetchError {
+        case .httpFailed, .certMismatch:
+            guard let host = (entry.source as? HTTPFleetSource)?.endpoint.host else { return }
+            discovery?.didNotAnswer(entry.pairingKey, at: host)
+        default:
+            return   // it answered: unpaired, or something we can't read
+        }
+    }
+
+    /// Keep the Tailscale address a machine reports, for when this device is away from its network. One
+    /// that no longer reports any keeps the last: nothing better is known, and a wrong one costs nothing
+    /// (the certificate is checked before the token is sent).
+    private func learnTailnetAddress(from metrics: MachineMetrics, name: String) {
+        guard remembersMachines, let at = metrics.tailnetAddress.flatMap(Tailnet.endpoint) else { return }
+        if FleetRememberedStore.tailnet.set(ManualEndpoint(name: name, host: at.host, port: at.port)) {
+            discovery?.rebuild()
+        }
     }
 
     // MARK: - Machines
@@ -245,7 +268,7 @@ public final class FleetPoller {
         // Drop the last snapshot too. Without this the machine keeps displaying the readings it
         // had a moment ago — numbers we are no longer entitled to fetch — until the next poll
         // happens to fail.
-        FleetRememberedStore.remove(name: name)   // only paired machines are
+        FleetRememberedStore.forget(name: name)   // only paired machines are remembered
         for i in entries.indices where entries[i].pairingKey == name { entries[i].forgotten() }
         onChange?(.entries)
         discovery?.rebuild()
@@ -275,11 +298,11 @@ public final class FleetPoller {
     /// again starts clean. One found on the LAN keeps advertising itself, so for those this also
     /// records "don't list it" — reversible via `restoreHidden`, see FleetHiddenStore.
     public func remove(name: String) {
-        if discovery?.isAdvertised(name) == true || FleetRememberedStore.all().contains(where: { $0.name == name }) {
+        if discovery?.isAdvertised(name) == true || FleetRememberedStore.lan.all().contains(where: { $0.name == name }) {
             FleetHiddenStore.hide(name)
         }
         FleetManualStore.remove(name: name)
-        FleetRememberedStore.remove(name: name)
+        FleetRememberedStore.forget(name: name)
         forget(name)
         history[name] = nil
         onChange?(.history)
@@ -291,6 +314,15 @@ public final class FleetPoller {
         FleetPairingStore.removeFingerprint(for: name)
         lastSeenStore.remove(for: name)
         lastSeenSaved[name] = nil
+    }
+
+    /// Whether this machine isn't answering and only Tailscale would reach it: it is asked at a tailnet
+    /// address, or it has one and no machine at all is found on this network.
+    public func waitsForTailnet(_ entry: FleetEntry) -> Bool {
+        guard entry.status != .live else { return false }
+        if let host = (entry.source as? HTTPFleetSource)?.endpoint.host, Tailnet.contains(host) { return true }
+        return entry.status == .noResponse && discovery?.findsNothingHere == true
+            && FleetRememberedStore.tailnet.all().contains { $0.name == entry.pairingKey }
     }
 
     /// Machines currently hidden from the list, so the UI can offer them back.

@@ -6,8 +6,8 @@
 //  Overview:  What the iPhone app's views observe: an ObservableObject mirror of FleetPoller, which does the
 //             work in SiliconScopeFleet, shared with the Mac app. The Mac's counterpart is FleetMonitor.
 //  Notes:     ObservableObject rather than @Observable, which needs iOS 17. `tailscaleIsOff` is true only
-//             when it matters: a machine is asked at a tailnet address, isn't answering, and this phone has
-//             no tailnet address of its own. The poller remembers machines, so the list is there the moment
+//             when it matters: a machine that only Tailscale would reach isn't answering, and this phone
+//             has no tailnet address of its own. The poller remembers machines, so the list is there the moment
 //             the app opens, and a machine at home says "No response" when the phone is away from it.
 //
 import Foundation
@@ -42,7 +42,7 @@ final class FleetModel: ObservableObject {
             switch change {
             case .entries:
                 self.entries = self.poller.entries
-                let off = self.entries.contains { $0.status != .live && Self.isBehindTailscale($0) } && !Tailnet.isUp
+                let off = !Tailnet.isUp && self.entries.contains(where: self.poller.waitsForTailnet)
                 if off != self.tailscaleIsOff { self.tailscaleIsOff = off }
             case .localNetworkBlocked:
                 self.localNetworkBlocked = self.poller.localNetworkBlocked
@@ -58,9 +58,4 @@ final class FleetModel: ObservableObject {
     }
 
     func stop() { poller.stop() }
-
-    /// Whether the address this machine is asked at now is a Tailscale one.
-    static func isBehindTailscale(_ entry: FleetEntry) -> Bool {
-        (entry.source as? HTTPFleetSource)?.endpoint.host.map(Tailnet.contains) ?? false
-    }
 }

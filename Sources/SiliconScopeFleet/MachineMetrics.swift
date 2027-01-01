@@ -1,7 +1,7 @@
 //
 //  File:      MachineMetrics.swift
 //  Created:   2026-07-21
-//  Updated:   2026-11-20
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  The source-agnostic fleet metric schema — the boundary the Mac aggregator consumes
 //             for every remote machine, regardless of how the data arrives. Mirrors the Go Linux
@@ -52,19 +52,24 @@ public struct MachineMetrics: Codable, Sendable, Identifiable, Equatable {
     // Docker unreadable, or an older agent — which is not the same as [] (Docker, and nothing on it).
     public let containers: [FleetContainer]?
     public let comfyui: FleetComfyUI?
+    // Where the agent is reached over Tailscale, "100.101.102.103:7799" (Linux agent 1.6+, Mac agent
+    // 1.5+). nil = not on a tailnet, or an older agent. Read it with `Tailnet.endpoint`.
+    public let tailnetAddress: String?
 
     public init(machineId: String, hostname: String, os: String, kind: String, agentVersion: String,
                 ts: Int64, cpu: FleetCPU, memory: FleetMemory, gpus: [FleetGPU],
                 llm: FleetLLM? = nil, apple: FleetApple? = nil, disks: [FleetDisk]? = nil,
                 thermal: FleetThermal? = nil, io: FleetIO? = nil, aiRuntime: FleetAIRuntime? = nil,
                 processes: [FleetProcess]? = nil, battery: FleetBattery? = nil,
-                containers: [FleetContainer]? = nil, comfyui: FleetComfyUI? = nil) {
+                containers: [FleetContainer]? = nil, comfyui: FleetComfyUI? = nil,
+                tailnetAddress: String? = nil) {
         self.machineId = machineId; self.hostname = hostname; self.os = os; self.kind = kind
         self.agentVersion = agentVersion; self.ts = ts; self.cpu = cpu; self.memory = memory
         self.gpus = gpus; self.llm = llm; self.apple = apple; self.disks = disks
         self.thermal = thermal; self.io = io; self.aiRuntime = aiRuntime
         self.processes = processes; self.battery = battery
         self.containers = containers; self.comfyui = comfyui
+        self.tailnetAddress = tailnetAddress
     }
 }
 

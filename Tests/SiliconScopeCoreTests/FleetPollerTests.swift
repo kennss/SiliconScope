@@ -14,7 +14,7 @@ import XCTest
 
 /// An agent whose behaviour the test sets. Locked: fetches run off the main actor.
 final class FakeAgent: @unchecked Sendable {
-    enum Behaviour { case answer(String), fail(FleetFetchError), hang }
+    enum Behaviour { case answer(String), answerOnTailnet(String), fail(FleetFetchError), hang }
     private let lock = NSLock()
     private var _behaviour: Behaviour
     private var _asked = 0
@@ -31,6 +31,7 @@ final class FakeAgent: @unchecked Sendable {
         lock.withLock { _asked += 1 }
         switch behaviour {
         case .answer(let host): return .fixture(host)
+        case .answerOnTailnet(let address): return .fixture("box", tailnetAddress: address)
         case .fail(let e): throw e
         case .hang:
             try? await Task.sleep(nanoseconds: 30_000_000_000)
@@ -48,11 +49,12 @@ struct FakeSource: FleetSource {
 }
 
 extension MachineMetrics {
-    static func fixture(_ hostname: String) -> MachineMetrics {
+    static func fixture(_ hostname: String, tailnetAddress: String? = nil) -> MachineMetrics {
         MachineMetrics(machineId: hostname, hostname: hostname, os: "Linux", kind: "linux",
                        agentVersion: "1.5.0", ts: 0,
                        cpu: FleetCPU(cores: 8, usagePercent: 10, loadAvg1: 0.5),
-                       memory: FleetMemory(totalBytes: 100, usedBytes: 40, availableBytes: 60), gpus: [])
+                       memory: FleetMemory(totalBytes: 100, usedBytes: 40, availableBytes: 60), gpus: [],
+                       tailnetAddress: tailnetAddress)
     }
 }
 
@@ -157,6 +159,35 @@ final class FleetPollerTests: XCTestCase {
         XCTAssertEqual(poller.entries.first { $0.id == "new" }?.status, .connecting)
         poller.setSources([FakeSource("new", FakeAgent())])
         XCTAssertEqual(poller.entries.map(\.id), ["new"])
+    }
+
+    func testAMachinesTailnetAddressIsLearnedOnlyByAPollerThatRemembers() async throws {
+        let name = "FleetPollerTests-tailnet"
+        defer { FleetRememberedStore.forget(name: name) }
+        func learned() -> [ManualEndpoint] { FleetRememberedStore.tailnet.all().filter { $0.name == name } }
+        let agent = FakeAgent(.answerOnTailnet("100.101.102.103:7799"))
+
+        let mac = makePoller()
+        mac.setSources([FakeSource(name, agent)])
+        mac.watching = true
+        try await wait("an answer") { mac.entries[0].status == .live }
+        mac.watching = false
+        XCTAssertEqual(learned(), [])
+
+        let phone = FleetPoller(interval: 0.02, lastSeenStore: FleetLastSeenStore(defaults: defaults), remembersMachines: true)
+        phone.setSources([FakeSource(name, agent)])
+        phone.watching = true
+        try await wait("the address") { !learned().isEmpty }
+        XCTAssertEqual(learned(), [ManualEndpoint(name: name, host: "100.101.102.103", port: 7799)])
+
+        // Tailscale stopped over there, or an older agent: what was learned stays.
+        agent.behaviour = .answer("box")
+        let asked = agent.asked
+        try await wait("two more answers") { agent.asked >= asked + 3 }
+        XCTAssertEqual(learned().count, 1)
+        phone.unpair(name: name)
+        XCTAssertEqual(learned(), [])
+        phone.watching = false
     }
 
     func testAChangedTokenIsWorthAskingAgainButALearnedPinIsNot() {

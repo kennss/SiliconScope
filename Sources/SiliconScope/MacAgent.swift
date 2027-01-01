@@ -1,7 +1,7 @@
 //
 //  File:      MacAgent.swift
 //  Created:   2026-07-22
-//  Updated:   2026-09-24
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  App-side "share this Mac to the Fleet" controller. Runs a FleetAgentServer (Core) that
 //             serves this Mac's MachineMetrics over TLS + mDNS, so another Mac's Fleet view discovers
@@ -57,7 +57,8 @@ final class MacAgentController {
         task = Task { @MainActor in
             while !Task.isCancelled {
                 let m = monitor.machineMetricsMac(machineId: machineId, hostname: hostname,
-                                                  osName: osName, agentVersion: macAgentVersion)
+                                                  osName: osName, agentVersion: macAgentVersion,
+                                                  tailnetAddress: Tailnet.reachableAt(port: Int(port)))
                 if let d = try? JSONEncoder().encode(m) { cache.set(d) }
                 try? await Task.sleep(for: .seconds(1))
             }
@@ -123,8 +124,9 @@ extension SiliconScopeMonitor {
 
     /// Map the current live snapshot into the fleet wire schema, injecting the values that live
     /// outside SystemSnapshot (engine peaks + 1-min load average).
+    /// `tailnetAddress` is for the sharing server; "This Mac" in our own Fleet view has no use for it.
     func machineMetricsMac(machineId: String, hostname: String, osName: String,
-                           agentVersion: String) -> MachineMetrics {
+                           agentVersion: String, tailnetAddress: String? = nil) -> MachineMetrics {
         MachineMetrics.mac(
             snapshot: snapshot, topology: topology,
             hostname: hostname, machineId: machineId, osName: osName,
@@ -137,7 +139,8 @@ extension SiliconScopeMonitor {
             tokenRate: Self.fleetTokenRate.latest(
                 llamaCppPort: snapshot.aiRuntime.llamaCppPort,
                 lmStudioRunning: UserDefaults.standard.bool(forKey: "aiRuntimeAPIEnabled")
-                    && snapshot.aiRuntime.isLMStudioRunning)
+                    && snapshot.aiRuntime.isLMStudioRunning),
+            tailnetAddress: tailnetAddress
         )
     }
 
