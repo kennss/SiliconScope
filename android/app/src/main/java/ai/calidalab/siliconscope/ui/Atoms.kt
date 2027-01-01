@@ -173,10 +173,10 @@ private fun DrawScope.battery(color: Color, quarters: Int, isCharging: Boolean) 
     }
 }
 
-/** A tap without Android's ripple: it dims while the finger is down, as on iOS. */
+/** A tap without Android's ripple: unless told not to, it dims while the finger is down, as on iOS. */
 @Composable
-fun Modifier.tap(label: String? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit): Modifier =
-    combinedClickable(interactionSource = null, indication = DimWhilePressed, onClickLabel = label, onLongClick = onLongClick, onClick = onClick)
+fun Modifier.tap(label: String? = null, onLongClick: (() -> Unit)? = null, dims: Boolean = true, onClick: () -> Unit): Modifier =
+    combinedClickable(interactionSource = null, indication = if (dims) DimWhilePressed else null, onClickLabel = label, onLongClick = onLongClick, onClick = onClick)
 
 private object DimWhilePressed : IndicationNodeFactory {
     override fun create(interactionSource: InteractionSource): DelegatableNode = DimNode(interactionSource)

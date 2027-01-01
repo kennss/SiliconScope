@@ -251,7 +251,8 @@ class FleetPoller(
     }
 
     private fun publish() {
-        entries = entries.sortedWith(byName)
+        val places = store.order.withIndex().associate { (i, name) -> name to i }
+        entries = entries.sortedWith(compareBy<FleetEntry> { places[it.pairingKey] ?: Int.MAX_VALUE }.then(byName))
         val waiting = if (around.tailnetIsUp) emptySet()
         else entries.filter(::waitsForTailnet).map { it.pairingKey }.toSet()
         _state.value = FleetState(entries, history.toMap(), store.hidden.sorted(), around.localNetworkBlocked, waiting)
@@ -277,6 +278,21 @@ class FleetPoller(
     fun rename(name: String, nickname: String) {
         store.setNickname(name, nickname)
         update(name) { it.copy(nickname = store.nickname(name)) }
+    }
+
+    /**
+     * Put the machines in this order, on this phone only. [names] are those on the list now. One that isn't (found on the
+     * network before, but not at the moment) stays behind the machine it was behind.
+     */
+    fun arrange(names: List<String>) {
+        val arranged = names.toMutableList()
+        var place = 0   // behind the machine just passed
+        for (name in store.order) {
+            if (name !in arranged) arranged.add(place, name)
+            place = arranged.indexOf(name) + 1
+        }
+        store.order = arranged
+        publish()
     }
 
     fun pair(name: String, token: String) {
@@ -340,7 +356,7 @@ class FleetPoller(
         /** How long a machine's addresses here stay out of favour after none of them answered. */
         const val DOUBT_MS = 60_000L
 
-        /** By the name on screen, then the key, so two machines of the same name can't trade places. */
+        /** For machines the user gave no place: by the name on screen, then the key, so two of the same name can't trade places. */
         private val byName: Comparator<FleetEntry> = run {
             val collator = Collator.getInstance().apply { strength = Collator.SECONDARY }
             Comparator<FleetEntry> { a, b -> collator.compare(a.displayName, b.displayName) }.thenBy { it.pairingKey }

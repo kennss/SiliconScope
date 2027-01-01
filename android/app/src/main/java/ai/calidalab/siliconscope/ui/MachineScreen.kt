@@ -54,7 +54,7 @@ fun MachineScreen(fleet: FleetModel, state: FleetState, entry: FleetEntry) {
         if (m == null) NoReadings(fleet, state, entry) else {
             val history = state.history[entry.pairingKey].orEmpty()
             TileGrid(
-                MachineTile.all(m, System.currentTimeMillis()), { it.kind }, isWide = false,
+                MachineTile.all(m, System.currentTimeMillis()), { it.kind.name }, isWide = false,
                 Modifier.weight(1f).alpha(entry.status.opacity),
             ) { tile, size ->
                 Box(Modifier.tap { fleet.sheet = Sheet.Detail(entry.pairingKey, tile.kind) }) { DashboardTile(tile, m, history, size) }

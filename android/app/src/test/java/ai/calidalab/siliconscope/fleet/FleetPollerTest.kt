@@ -240,4 +240,37 @@ class FleetPollerTest {
         assertEquals("Attic", b.entry("box").displayName)
         assertNotNull(b.entry("box").metrics)
     }
+
+    @Test fun machinesKeepTheOrderTheUserGaveThem() = runTest {
+        val b = Bench(this)
+        b.start()
+        b.here("a" to listOf("1"), "b" to listOf("2"), "c" to listOf("3"))
+        assertEquals(listOf("a", "b", "c"), b.names())
+        b.poller.arrange(listOf("c", "a", "b"))
+        assertEquals(listOf("c", "a", "b"), b.names())
+        b.poller.rename("c", "zzz")
+        assertEquals("a new name doesn't move it", listOf("c", "a", "b"), b.names())
+        b.here("a" to listOf("1"), "aa" to listOf("4"), "b" to listOf("2"), "c" to listOf("3"))
+        assertEquals("a new machine comes last", listOf("c", "a", "b", "aa"), b.names())
+
+        val again = Bench(this, b.values, b.vault)
+        again.start()
+        again.here("a" to listOf("1"), "b" to listOf("2"), "c" to listOf("3"))
+        assertEquals("remembered between launches", listOf("c", "a", "b"), again.names())
+    }
+
+    @Test fun aMachineThatIsAwayKeepsItsPlace() = runTest {
+        val b = Bench(this)
+        b.start()
+        b.here("a" to listOf("1"), "b" to listOf("2"), "c" to listOf("3"), "d" to listOf("4"))
+        b.poller.arrange(listOf("d", "c", "b", "a"))
+        b.here("a" to listOf("1"), "b" to listOf("2"))
+        assertEquals(listOf("b", "a"), b.names())
+        b.poller.arrange(listOf("a", "b"))
+        b.here("a" to listOf("1"), "b" to listOf("2"), "c" to listOf("3"), "d" to listOf("4"))
+        assertEquals(listOf("d", "c", "a", "b"), b.names())
+        b.poller.remove("d")
+        b.poller.restore("d")
+        assertEquals("taken off the list, its place is gone too", listOf("c", "a", "b", "d"), b.names())
+    }
 }

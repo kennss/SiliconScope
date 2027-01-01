@@ -4,7 +4,7 @@
 //  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  What the app remembers between launches: each machine's token, pinned certificate, addresses,
-//             nickname and when it last answered, and which machines were taken off the list. One class for
+//             nickname and when it last answered, which machines were taken off the list, and the order of the rest. One class for
 //             what the Swift side keeps in FleetPairingStore, FleetManualStore, FleetNicknameStore,
 //             FleetHiddenStore, FleetLastSeenStore and FleetRememberedStore.
 //  Notes:     Everything is keyed by the pairing key (the machine's name). Tokens are secrets and go to the
@@ -93,6 +93,11 @@ class FleetStore(
         get() = read("hidden", ListSerializer(String.serializer())).orEmpty().toSet()
         set(value) { values["hidden"] = Json.encodeToString(ListSerializer(String.serializer()), value.sorted()) }
 
+    /** The machines in the order the user gave them; empty until they do. One that isn't in it comes after those that are. */
+    var order: List<String>
+        get() = read("order", ListSerializer(String.serializer())).orEmpty()
+        set(value) { values["order"] = Json.encodeToString(ListSerializer(String.serializer()), value) }
+
     /** Forget the addresses learned for a machine, not the one the user added. */
     fun forgetLearnedAddresses(name: String) {
         lan.remove(name)
@@ -103,6 +108,7 @@ class FleetStore(
     fun forget(name: String) {
         added.remove(name)
         forgetLearnedAddresses(name)
+        if (name in order) order -= name
         removeToken(name)
         setPin(name, null)
         values["lastSeen.$name"] = null
