@@ -1,7 +1,7 @@
 //
 //  File:      Sheets.kt
 //  Created:   2027-01-01
-//  Updated:   2027-01-01
+//  Updated:   2027-01-02
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  The sheets that slide up over a page, and the parts of the forms in them: grouped rows, text fields,
 //             capsule buttons. They look as iOS draws them.
@@ -84,7 +84,7 @@ fun Sheet(
     val sides = WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)
     ModalBottomSheet(
         onDismissRequest = onClosed,
-        modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 8.dp),
+        modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout.only(WindowInsetsSides.Top))).padding(top = 8.dp),
         sheetState = state,
         sheetMaxWidth = BottomSheetDefaults.SheetMaxWidth * 2,
         shape = RoundedCornerShape(topStart = 38.dp, topEnd = 38.dp),
@@ -96,7 +96,7 @@ fun Sheet(
         contentWindowInsets = { WindowInsets(0) },
     ) {
         DesignScale {
-            Column(Modifier.fillMaxWidth().fillMaxHeight().windowInsetsPadding(sides)) {
+            Column(Modifier.fillMaxWidth().fillMaxHeight().allDay(LocalAllDay.current).windowInsetsPadding(sides)) {
                 Box(Modifier.fillMaxWidth().height(16.dp), Alignment.Center) {
                     if (opensHalf) Spacer(Modifier.size(58.dp, 4.dp).background(Color.White.copy(alpha = 0.3f), CircleShape))
                 }
@@ -167,12 +167,13 @@ fun RowScope.FormField(
     title: String, value: String, onChange: (String) -> Unit, label: String? = null,
     isMono: Boolean = true, isSecret: Boolean = false, keyboard: KeyboardType = KeyboardType.Text,
 ) {
+    val allDay = LocalAllDay.current   // the keyboard is another app: typing doesn't touch this one
     if (label != null) Line(label, Type.system(17f), Palette.secondary)
     val align = if (label != null) TextAlign.End else TextAlign.Start
     val style: TextStyle = (if (isMono) Type.mono(Type.system(17f).fontSize.value.sp, FontWeight.Normal) else Type.system(17f))
         .copy(color = Color.White, textAlign = align)
     BasicTextField(
-        value, onChange, Modifier.weight(1f).semantics { contentDescription = label ?: title }, textStyle = style, singleLine = true,
+        value, { allDay.touched(); onChange(it) }, Modifier.weight(1f).semantics { contentDescription = label ?: title }, textStyle = style, singleLine = true,
         cursorBrush = SolidColor(Palette.accent),
         visualTransformation = if (isSecret) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = if (isSecret) KeyboardType.Password else keyboard),

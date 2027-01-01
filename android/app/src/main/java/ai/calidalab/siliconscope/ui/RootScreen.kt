@@ -1,12 +1,11 @@
 //
 //  File:      RootScreen.kt
 //  Created:   2027-01-01
-//  Updated:   2027-01-01
+//  Updated:   2027-01-02
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  The app's pages side by side: the Fleet screen, then one page per machine. And the sheets over them.
 //             Counterpart of RootView.swift.
-//  Notes:     While the screen is kept on, everything moves a few points once a minute: an OLED display keeps a
-//             mark of a picture that never moves.
+//  Notes:     AllDay.kt has what happens while the screen is kept on.
 //
 package ai.calidalab.siliconscope.ui
 
@@ -27,26 +26,25 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import ai.calidalab.siliconscope.FleetModel
 import ai.calidalab.siliconscope.Sheet
-import kotlinx.coroutines.delay
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
 
-/** Around the centre, one place a minute, in dp. */
-private val Places = listOf(0 to 0, 4 to 0, 4 to 4, 0 to 4, -4 to 4, -4 to 0, -4 to -4, 0 to -4, 4 to -4)
+/** Between the page and the sides of the display, or what the system has there. */
+private val PageSide = 10.dp
 
 @Composable
 fun RootScreen(fleet: FleetModel) = DesignScale {
@@ -56,15 +54,16 @@ fun RootScreen(fleet: FleetModel) = DesignScale {
     val pager = rememberPagerState { pages.size }
     FollowPage(fleet, pager, pages)
     BackHandler(fleet.page != FleetModel.FLEET_PAGE) { fleet.page = FleetModel.FLEET_PAGE }
-    val (x, y) = Places[minuteStep(fleet.keepsScreenOn) % Places.size]
+    val allDay = remember { AllDay() }
+    RunAllDay(allDay, fleet.keepsScreenOn, fleet.page, fleet.sheet)
+    val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
 
-    CompositionLocalProvider(LocalMenus provides menus) {
-        Box(Modifier.fillMaxSize().background(Palette.bg)) {
+    CompositionLocalProvider(LocalMenus provides menus, LocalAllDay provides allDay) {
+        Box(Modifier.fillMaxSize().allDay(allDay).background(Palette.bg)) {
             MenuHost(menus) {
-                HorizontalPager(pager, Modifier.fillMaxSize().offset(x.dp, y.dp), key = { pages[it] }) { index ->
+                HorizontalPager(pager, Modifier.fillMaxSize().offset(allDay.shift.x, allDay.shift.y), key = { pages[it] }) { index ->
                     Box(
-                        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
-                            .padding(horizontal = 10.dp).padding(bottom = 6.dp),
+                        Modifier.fillMaxSize().windowInsetsPadding(insets).padding(horizontal = PageSide).padding(bottom = bottomMargin(insets)),
                     ) {
                         val entry = state.entries.getOrNull(index - 1)
                         if (entry == null) FleetScreen(fleet, state) else MachineScreen(fleet, state, entry)
@@ -81,6 +80,14 @@ fun RootScreen(fleet: FleetModel) = DesignScale {
             is Sheet.Detail -> TileDetailSheet(fleet, state, sheet.machine, sheet.kind, close)
         }
     }
+}
+
+/** What the system leaves free below may still be cut off by the display's rounded corners. */
+@Composable
+private fun bottomMargin(insets: WindowInsets): Dp = with(LocalDensity.current) {
+    val direction = LocalLayoutDirection.current
+    val side = minOf(insets.getLeft(this, direction), insets.getRight(this, direction)).toDp() + PageSide
+    maxOf(6.dp, clearOfCorners(side, Radius.card) - insets.getBottom(this).toDp())
 }
 
 /**
@@ -106,22 +113,4 @@ private fun FollowPage(fleet: FleetModel, pager: PagerState, pages: List<String>
         val wanted = pages.indexOf(fleet.page).coerceAtLeast(0)
         if (!swiped && pager.currentPage != wanted) pager.scrollToPage(wanted)
     }
-}
-
-/** Keeps the screen on while [isOn], and counts the minutes it has been. */
-@Composable
-private fun minuteStep(isOn: Boolean): Int {
-    val view = LocalView.current
-    var step by remember(isOn) { mutableIntStateOf(0) }
-    DisposableEffect(isOn) {
-        view.keepScreenOn = isOn
-        onDispose { view.keepScreenOn = false }
-    }
-    LaunchedEffect(isOn) {
-        while (isOn) {
-            delay(60_000)
-            step++
-        }
-    }
-    return step
 }
