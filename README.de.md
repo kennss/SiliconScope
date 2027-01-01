@@ -2,6 +2,11 @@
 
 [English](README.md) · **Deutsch** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
+<a href="https://github.com/kennss/SiliconScope/releases/latest/download/SiliconScope.dmg"><img src="docs/img/download-mac.svg" height="64" alt="SiliconScope für den Mac herunterladen"></a>&nbsp;
+<a href="https://github.com/kennss/SiliconScope/releases/download/v5.0.0/SiliconScope-Android-0.1.0.apk"><img src="docs/img/download-android.svg" height="64" alt="Android-App herunterladen"></a>
+
+Von Apple notarisiert, aktualisiert sich selbst. Mit Homebrew: `brew install --cask siliconscope`
+
 [![Website](https://img.shields.io/badge/website-siliconscope.calidalab.ai-5c9efa)](https://siliconscope.calidalab.ai)
 [![Release](https://img.shields.io/github/v/release/kennss/SiliconScope?color=2b9348)](https://github.com/kennss/SiliconScope/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/kennss/SiliconScope/total?color=2b9348)](https://github.com/kennss/SiliconScope/releases)
@@ -34,7 +39,7 @@ Engine** 10,6 GB/s, und der ganze Mac zieht 49,8 W.*
 brew install --cask siliconscope
 ```
 
-Oder **[⬇ das neueste DMG herunterladen](https://github.com/kennss/SiliconScope/releases/latest)**, öffnen und **SiliconScope** in den Ordner **Programme**
+Oder **[⬇ das neueste DMG herunterladen](https://github.com/kennss/SiliconScope/releases/latest/download/SiliconScope.dmg)**, öffnen und **SiliconScope** in den Ordner **Programme**
 ziehen. Die App ist signiert und **von Apple notarisiert** und aktualisiert sich danach selbst.
 
 Voraussetzung ist **macOS 14 oder neuer auf Apple Silicon**. Dazu gibt es eine

@@ -2,6 +2,11 @@
 
 [English](README.md) · [Deutsch](README.de.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · **日本語** · [한국어](README.ko.md)
 
+<a href="https://github.com/kennss/SiliconScope/releases/latest/download/SiliconScope.dmg"><img src="docs/img/download-mac.svg" height="64" alt="Mac 用 SiliconScope をダウンロード"></a>&nbsp;
+<a href="https://github.com/kennss/SiliconScope/releases/download/v5.0.0/SiliconScope-Android-0.1.0.apk"><img src="docs/img/download-android.svg" height="64" alt="Android アプリをダウンロード"></a>
+
+Apple の公証済みで、自動でアップデートされます。Homebrew の場合：`brew install --cask siliconscope`
+
 [![Website](https://img.shields.io/badge/website-siliconscope.calidalab.ai-5c9efa)](https://siliconscope.calidalab.ai)
 [![Release](https://img.shields.io/github/v/release/kennss/SiliconScope?color=2b9348)](https://github.com/kennss/SiliconScope/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/kennss/SiliconScope/total?color=2b9348)](https://github.com/kennss/SiliconScope/releases)
@@ -28,7 +33,7 @@
 brew install --cask siliconscope
 ```
 
-または **[⬇ 最新の DMG をダウンロード](https://github.com/kennss/SiliconScope/releases/latest)** して開き、**SiliconScope** を **アプリケーション** にドラッグします。署名と **Apple の公証**を済ませており、以降は自動でアップデートされます。
+または **[⬇ 最新の DMG をダウンロード](https://github.com/kennss/SiliconScope/releases/latest/download/SiliconScope.dmg)** して開き、**SiliconScope** を **アプリケーション** にドラッグします。署名と **Apple の公証**を済ませており、以降は自動でアップデートされます。
 
 動作環境は **macOS 14 以降 · Apple Silicon** です。[Android スマートフォン用アプリ](#android-スマートフォンで見る)と、一緒に監視したいほかのマシンに入れる小さな[エージェント](#fleet-ほかのマシンも見る)もあります。
 

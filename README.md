@@ -2,6 +2,11 @@
 
 **English** · [Deutsch](README.de.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
+<a href="https://github.com/kennss/SiliconScope/releases/latest/download/SiliconScope.dmg"><img src="docs/img/download-mac.svg" height="64" alt="Download SiliconScope for Mac"></a>&nbsp;
+<a href="https://github.com/kennss/SiliconScope/releases/download/v5.0.0/SiliconScope-Android-0.1.0.apk"><img src="docs/img/download-android.svg" height="64" alt="Download the Android app"></a>
+
+Signed and notarized by Apple, and updates itself. With Homebrew: `brew install --cask siliconscope`
+
 [![Website](https://img.shields.io/badge/website-siliconscope.calidalab.ai-5c9efa)](https://siliconscope.calidalab.ai)
 [![Release](https://img.shields.io/github/v/release/kennss/SiliconScope?color=2b9348)](https://github.com/kennss/SiliconScope/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/kennss/SiliconScope/total?color=2b9348)](https://github.com/kennss/SiliconScope/releases)
@@ -34,7 +39,7 @@ Engine** 10.6 GB/s, and the whole Mac draws 49.8 W.*
 brew install --cask siliconscope
 ```
 
-Or **[⬇ download the latest DMG](https://github.com/kennss/SiliconScope/releases/latest)**, open it and
+Or **[⬇ download the latest DMG](https://github.com/kennss/SiliconScope/releases/latest/download/SiliconScope.dmg)**, open it and
 drag **SiliconScope** into **Applications**. It is signed and **notarized by Apple**, and updates
 itself from then on.
 

@@ -2,6 +2,11 @@
 
 [English](README.md) · [Deutsch](README.de.md) · [简体中文](README.zh-CN.md) · **繁體中文** · [日本語](README.ja.md) · [한국어](README.ko.md)
 
+<a href="https://github.com/kennss/SiliconScope/releases/latest/download/SiliconScope.dmg"><img src="docs/img/download-mac.svg" height="64" alt="下載 Mac 版 SiliconScope"></a>&nbsp;
+<a href="https://github.com/kennss/SiliconScope/releases/download/v5.0.0/SiliconScope-Android-0.1.0.apk"><img src="docs/img/download-android.svg" height="64" alt="下載 Android 應用程式"></a>
+
+已通過 Apple 公證，並會自動更新。使用 Homebrew：`brew install --cask siliconscope`
+
 [![Website](https://img.shields.io/badge/website-siliconscope.calidalab.ai-5c9efa)](https://siliconscope.calidalab.ai)
 [![Release](https://img.shields.io/github/v/release/kennss/SiliconScope?color=2b9348)](https://github.com/kennss/SiliconScope/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/kennss/SiliconScope/total?color=2b9348)](https://github.com/kennss/SiliconScope/releases)
@@ -28,7 +33,7 @@
 brew install --cask siliconscope
 ```
 
-或者 **[⬇ 下載最新 DMG](https://github.com/kennss/SiliconScope/releases/latest)**，打開後把 **SiliconScope** 拖到**應用程式**資料夾。App 已簽署並通過 **Apple 公證**，之後會自動更新。
+或者 **[⬇ 下載最新 DMG](https://github.com/kennss/SiliconScope/releases/latest/download/SiliconScope.dmg)**，打開後把 **SiliconScope** 拖到**應用程式**資料夾。App 已簽署並通過 **Apple 公證**，之後會自動更新。
 
 需要 **macOS 14 或更新版本，Apple Silicon**。另外還有 [Android 手機應用程式](#在-android-手機上查看)，以及安裝在其他機器上的小型 [agent](#fleet其他機器)。
 

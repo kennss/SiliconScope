@@ -2,7 +2,7 @@
 #
 #  File:      package.sh
 #  Created:   2026-06-09
-#  Updated:   2026-12-11
+#  Updated:   2027-01-02
 #  Developer: Kennt Kim / Calida Lab
 #  Overview:  Builds release SiliconScope.app, Developer ID–signs it (hardened runtime),
 #             notarizes + staples it, then ships a notarized DMG with an /Applications
@@ -195,8 +195,11 @@ echo "✓ $APPDIR  (signed, notarized, stapled)"
 echo "✓ $DMG"
 ls -lh "$DMG"
 echo ""
-echo "Next: upload BOTH to the v$VERSION GitHub release:"
-echo "  gh release create v$VERSION \"$DMG\" \"$DIST/appcast.xml\" --title \"v$VERSION\" --notes-file ..."
+# The same DMG under a name without the version: the README's download button opens
+# releases/latest/download/$APP.dmg, which works only if every release carries it.
+cp "$DMG" "$DIST/$APP.dmg"
+echo "Next: upload ALL THREE to the v$VERSION GitHub release (and the agents, see scripts/build-*agent.sh):"
+echo "  gh release create v$VERSION \"$DMG\" \"$DIST/$APP.dmg\" \"$DIST/appcast.xml\" --title \"v$VERSION\" --notes-file ..."
 if [ "$CRITICAL" = "1" ]; then
   echo ""
   echo "⚠︎ This appcast is marked CRITICAL — users below $VERSION will be prompted promptly"
