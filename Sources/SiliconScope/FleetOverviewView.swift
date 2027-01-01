@@ -160,7 +160,7 @@ private struct FleetTile: View {
                 // describing the present — the number stays readable, its authority does not.
                 if let r = m.llm?.rate {
                     Text(String(format: "%.0f tok/s · %@", r.tokensPerSec,
-                                LinuxServerView.ageLabel(r.age)))
+                                FleetReadout.age(r.age)))
                         .font(Theme.font(.caption))
                         .foregroundStyle(r.age < 120 ? Theme.text : Theme.faint)
                         .lineLimit(1)
@@ -198,7 +198,7 @@ private struct FleetTile: View {
 
     private func gpuCaption(_ g: FleetGPU, numbered: Bool, apple: FleetApple?) -> some View {
         // Watts and °C the machine can't vouch for are left out, not printed as 0 (FleetReadout).
-        let parts = ["\(Int(g.utilizationPercent))%", FleetReadout.gpuWatts(g, apple: apple),
+        let parts = [FleetReadout.percent(g.utilizationPercent), FleetReadout.gpuWatts(g, apple: apple),
                      FleetReadout.gpuTemperature(g, apple: apple)].compactMap { $0 }
         return (tag(numbered ? "GPU\(g.index)" : "GPU", MetricPalette.gpuC)
          + dim(" " + parts.joined(separator: " · ") + " · ")
@@ -209,7 +209,7 @@ private struct FleetTile: View {
 
     private func cpuCaption(_ m: MachineMetrics) -> some View {
         (tag("CPU", MetricPalette.cpuC)
-         + dim(" \(Int(m.cpu.usagePercent))% · \(m.cpu.cores) cores · ")
+         + dim(" \(FleetReadout.percent(m.cpu.usagePercent)) · \(m.cpu.cores) cores · ")
          + tag("RAM", MetricPalette.ramC)
          + dim(" \(gb(m.memory.usedBytes))/\(gb(m.memory.totalBytes))"))
             .font(Theme.font(.caption)).lineLimit(1)

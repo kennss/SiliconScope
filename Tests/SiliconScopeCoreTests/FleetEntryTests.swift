@@ -31,7 +31,7 @@ final class FleetEntryTests: XCTestCase {
     func testOneFailureWithinTheGraceKeepsTheReadings() {
         var e = entry()
         e.received(.fixture("box-1"), at: t0)
-        e.failed(timeout, at: t0 + FleetEntry.grace)
+        e.failed(timeout, at: t0 + FleetEntry.grace(interval: 3))
         XCTAssertEqual(e.status, .live)
         XCTAssertNotNil(e.metrics)
     }
@@ -39,7 +39,7 @@ final class FleetEntryTests: XCTestCase {
     func testSilencePastTheGraceDropsTheReadings() {
         var e = entry()
         e.received(.fixture("box-1"), at: t0)
-        e.failed(timeout, at: t0 + FleetEntry.grace + 1)
+        e.failed(timeout, at: t0 + FleetEntry.grace(interval: 3) + 1)
         XCTAssertEqual(e.status, .noResponse)
         XCTAssertNil(e.metrics)
         XCTAssertEqual(e.lastSeen, t0)

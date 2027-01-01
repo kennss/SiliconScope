@@ -133,7 +133,7 @@ final class FleetPollerTests: XCTestCase {
         try await wait("two failures") { agent.asked >= askedBefore + 3 }
         XCTAssertEqual(poller.entries[0].status, .live, "still within the grace")
 
-        clock += FleetEntry.grace + 1
+        clock += FleetEntry.grace(interval: 3) + 1
         try await wait("no response") { poller.entries[0].status == .noResponse }
         XCTAssertNil(poller.entries[0].metrics)
         XCTAssertEqual(poller.history["box"]?.last?.isGap, true)

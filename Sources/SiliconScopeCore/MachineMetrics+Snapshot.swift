@@ -1,7 +1,7 @@
 //
 //  File:      MachineMetrics+Snapshot.swift
 //  Created:   2026-07-22
-//  Updated:   2026-11-20
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Reverse mapping: synthesize a local-style SystemSnapshot (+ CPUTopology) from a remote
 //             MachineMetrics, so the SAME DashboardView renders a remote Mac exactly like This Mac.
@@ -14,6 +14,8 @@
 //             + kernel pressure level), so the remote Memory card and its verdict match the local
 //             one; a pre-1.1 agent that omits the split falls back to used→active so the stacked bar
 //             still renders. Only meaningful for kind == "mac" (apple != nil).
+//             The sample types are filled by SiliconScopeFleet (MachineMetrics+Samples.swift), which
+//             the iPhone app reads too.
 //
 import Foundation
 
@@ -27,24 +29,7 @@ public extension MachineMetrics {
         s.cpu.eFreqMHz = cpu.eFreqMHz ?? 0
         s.cpu.pFreqMHz = cpu.pFreqMHz ?? 0
 
-        s.memory.totalBytes = UInt64(max(memory.totalBytes, 0))
-        if let wired = memory.wiredBytes, let active = memory.activeBytes,
-           let compressed = memory.compressedBytes {
-            // Real VM split from the agent: used / free / pressure% and every bar fraction derive
-            // from these three, so the remote Memory card reads exactly like the local one.
-            s.memory.wiredBytes = UInt64(max(wired, 0))
-            s.memory.activeBytes = UInt64(max(active, 0))
-            s.memory.compressedBytes = UInt64(max(compressed, 0))
-        } else {
-            s.memory.activeBytes = UInt64(max(memory.usedBytes, 0))   // pre-1.1 agent: used→active so the bar isn't blank
-        }
-        if let v = memory.appMemoryBytes   { s.memory.appMemoryBytes = UInt64(max(v, 0)) }
-        if let v = memory.cachedFilesBytes { s.memory.cachedFilesBytes = UInt64(max(v, 0)) }
-        if let v = memory.swapUsedBytes    { s.memory.swapUsedBytes = UInt64(max(v, 0)) }
-        if let v = memory.swapTotalBytes   { s.memory.swapTotalBytes = UInt64(max(v, 0)) }
-        if let p = memory.pressure, let level = MemorySample.Pressure(rawValue: p) {
-            s.memory.pressure = level   // authoritative kernel level → accurate remote memory verdict
-        }
+        s.memory = memory.sample
 
         if let g = gpus.first {
             s.gpu.usage = g.utilizationPercent / 100
@@ -55,48 +40,11 @@ public extension MachineMetrics {
 
         if let ap = apple {
             s.power = ap.powerSample
-
-            s.bandwidth.cpuGBs = ap.bandwidth.cpuGBs
-            s.bandwidth.gpuGBs = ap.bandwidth.gpuGBs
-            s.bandwidth.mediaGBs = ap.bandwidth.mediaGBs
-            s.bandwidth.otherGBs = ap.bandwidth.otherGBs
-            s.bandwidth.measuredTotalGBs = ap.bandwidth.belowGBs == nil ? ap.bandwidth.totalGBs : nil
-            s.bandwidth.belowGBs = ap.bandwidth.belowGBs
-            s.bandwidth.isEstimated = ap.bandwidth.isEstimated
-            s.bandwidth.aneGBs = ap.bandwidth.aneGBs
-            s.ane = ap.aneActiveFraction.map { ANESample(activeFraction: $0, clusters: [$0]) }
-
-            s.thermal.fanRPMs = ap.fanRPMs
+            s.bandwidth = ap.bandwidth.sample
+            s.ane = ap.aneSample
         }
-        // Fans: the common field when the agent sends it; else the Apple block (agents before it,
-        // which only ever reported Apple Silicon fans); else nothing is known — which must read as
-        // unknown, not fanless. An Intel agent never sends the Apple block, so before this every
-        // Intel Mac read "fanless", two fans or not (#69).
-        if let fans = thermal?.fanRPMs {
-            s.thermal.fanRPMs = fans
-            s.thermal.fansMeasured = true
-        } else if apple == nil {
-            s.thermal.fanRPMs = []
-            s.thermal.fansMeasured = false
-        }
-        s.temperature.gpuCelsius = gpus.first?.temperatureC ?? 0
-        if let t = thermal {
-            // Unknown levels map to `.unknown` rather than failing — see FleetThermal.pressure.
-            s.thermal.pressure = t.pressure.flatMap(ThermalSample.Pressure.init(rawValue:)) ?? .unknown
-            if let c = t.cpuCelsius     { s.temperature.cpuCelsius = c }
-            if let c = t.cpuMaxCelsius  { s.temperature.cpuMaxCelsius = c }
-            if let c = t.gpuCelsius     { s.temperature.gpuCelsius = c }
-            if let c = t.batteryCelsius { s.temperature.batteryCelsius = c }
-            s.temperature.groups = t.sensors.map { g in
-                SensorGroup(category: SensorCategory(rawValue: g.category) ?? .other,
-                            sensors: g.sensors.map { TempSensor(rawName: $0.rawName, name: $0.name, celsius: $0.celsius) })
-            }
-        } else {
-            // ⚠️ An agent that predates the thermal block told us nothing about pressure, and
-            // ThermalSample's default is `.nominal` — which the Sensors card printed, in its calm
-            // colour, for every remote Mac. "Unknown" is what we actually know.
-            s.thermal.pressure = .unknown
-        }
+        s.thermal = thermalSample
+        s.temperature = temperatureSample
 
         if let io {
             s.disk.readBytesPerSec = io.diskReadBytesPerSec ?? 0
@@ -112,23 +60,8 @@ public extension MachineMetrics {
         }
 
         if let rt = aiRuntime {
-            s.aiRuntime.processes = rt.processes.map {
-                let kind = AIRuntimeKind(rawValue: $0.kind) ?? .other
-                return AIRuntimeProcess(pid: $0.pid, kind: kind, displayName: kind.displayName,
-                                        cpuPercent: $0.cpuPercent, memoryBytes: UInt64(max($0.memoryBytes, 0)),
-                                        embeddedPort: nil)
-            }
-            if let api = rt.api {
-                s.runtimeAPI.status = RuntimeAPISample.Status(rawValue: api.status) ?? .unreachable
-                s.runtimeAPI.source = api.source.flatMap(RuntimeAPISample.Source.init(rawValue:))
-                s.runtimeAPI.loadedModels = api.models.map {
-                    RuntimeModelInfo(name: $0.name, sizeBytes: UInt64(max($0.sizeBytes, 0)),
-                                     sizeVRAMBytes: UInt64(max($0.sizeVRAMBytes, 0)),
-                                     parameterSize: $0.parameterSize, quantization: $0.quantization,
-                                     contextLength: $0.contextLength)
-                }
-                s.runtimeAPI.tokensPerSec = api.tokensPerSec
-            }
+            s.aiRuntime = rt.sample
+            s.runtimeAPI = rt.apiSample
             // The budget is arithmetic over memory and the runtime's footprint — the same function
             // the machine itself would run, applied to the numbers it sent.
             s.memoryBudget = MemoryBudget.estimate(memory: s.memory,

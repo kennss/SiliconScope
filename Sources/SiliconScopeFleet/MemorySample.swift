@@ -1,7 +1,7 @@
 //
 //  File:      MemorySample.swift
 //  Created:   2026-06-08
-//  Updated:   2026-06-25
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Unified-memory reading split into the VM categories that sum to the total
 //             (Wired + Active + Compressed + Free), plus swap and lifetime VM counters.

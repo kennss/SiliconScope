@@ -221,66 +221,33 @@ public final class MetricsEngine {
     /// The temperatures the throttle detectors here and the UI's colours agree on.
     public typealias Thermal = ThermalLimits
 
-    /// The hottest CPU-side reading available. `cpuMaxCelsius` is the per-core maximum where the
-    /// machine reports one; `cpuCelsius` is the average fallback.
-    static func dieCelsius(_ s: SystemSnapshot) -> Double {
-        max(s.temperature.cpuMaxCelsius, s.temperature.cpuCelsius)
-    }
-
     /// True when the GPU's clock is held below its rolling peak **while the GPU is actually hot and
-    /// doing work** — i.e. thermal throttling.
-    ///
-    /// ⚠️ The heat condition is the DIE TEMPERATURE, not `thermal.pressure` alone. Pressure is
-    /// macOS's lagging aggregate: it stays `fair` for a while after a heavy run ends, with the fans
-    /// still at 3400 rpm — and in that window the GPU has already dropped to its minimum clock
-    /// because nothing is asking for performance. All three of the old conditions were then true
-    /// and both cards outlined red on an idle machine.
-    ///
-    /// Measured, the two cases separate cleanly on temperature and not on utilisation: cooling-down
-    /// read 63 % at 0.4 W and 57 °C, a genuine throttle read 97 % at 39 W and 100 °C. **Utilisation
-    /// is not demand** — 0.4 W is not a GPU being held back — which is why the GPU's own reading is
-    /// checked against power as well.
-    ///
-    /// Throttling is demand without response. The clock test is the missing response; heat and
-    /// power are the demand.
+    /// doing work** — thermal throttling. The rule, and why it is one, is ThrottleVerdict's.
     public static func gpuThrottling(latest: SystemSnapshot, gpuClockPeakMHz: Double) -> Bool {
-        guard gpuClockPeakMHz > 0 else { return false }
-        // The GPU sensor is absent on some machines — fall back to the die, which is still evidence
-        // of heat, rather than silently never reporting a throttle there.
-        let celsius = max(latest.temperature.gpuCelsius, dieCelsius(latest))
-        return celsius >= Thermal.warnCelsius
-            && latest.gpu.usage > 0.3
-            && latest.power.gpuWatts > 1.0
-            && latest.thermal.pressure != .nominal
-            && latest.gpu.freqMHz < 0.85 * gpuClockPeakMHz
+        ThrottleVerdict.gpu(usage: latest.gpu.usage, watts: latest.power.gpuWatts,
+                            clockMHz: latest.gpu.freqMHz, clockPeakMHz: gpuClockPeakMHz,
+                            celsius: max(latest.temperature.gpuCelsius, latest.temperature.dieCelsius),
+                            pressure: latest.thermal.pressure)
     }
 
     /// How far the current GPU clock sits below its rolling peak (0...1; 0 when at/above).
     public static func gpuClockDropFraction(latest: SystemSnapshot, gpuClockPeakMHz: Double) -> Double {
-        guard gpuClockPeakMHz > 0, latest.gpu.freqMHz < gpuClockPeakMHz else { return 0 }
-        return 1 - latest.gpu.freqMHz / gpuClockPeakMHz
+        ThrottleVerdict.clockDrop(clockMHz: latest.gpu.freqMHz, referenceMHz: gpuClockPeakMHz)
     }
 
     /// True when the P-cluster clock is held well below the chip's top DVFS step while the P-cores are
-    /// busy and thermal pressure has risen above nominal — i.e. CPU thermal throttling. Symmetric to
-    /// gpuThrottling, but ceilinged on the per-chip DVFS max (topology.pFreqsMHz) rather than an
-    /// observed peak, so the verdict is identical on live and replay (topology travels in the recording).
+    /// busy and the die is hot. Symmetric to gpuThrottling, but ceilinged on the per-chip DVFS max
+    /// (topology.pFreqsMHz) rather than an observed peak, so the verdict is identical on live and
+    /// replay (topology travels in the recording).
     public static func cpuThrottling(latest: SystemSnapshot, topology: CPUTopology?) -> Bool {
-        guard let pMax = topology?.pFreqsMHz.max(), pMax > 0 else { return false }
-        // Same correction as `gpuThrottling`: the die has to be hot, not merely to have been hot.
-        // Cooling down after a run read 37 % busy at 60 °C; a genuine throttle read 41 % at 93 °C —
-        // so utilisation cannot separate them and temperature can. Power is not used here: the
-        // P-cluster rail spikes on short bursts and reads high on an otherwise idle machine.
-        return dieCelsius(latest) >= Thermal.warnCelsius
-            && latest.cpu.pUsage > 0.3
-            && latest.thermal.pressure != .nominal
-            && latest.cpu.pFreqMHz < 0.85 * pMax
+        ThrottleVerdict.cpu(usage: latest.cpu.pUsage, clockMHz: latest.cpu.pFreqMHz,
+                            clockMaxMHz: topology?.pFreqsMHz.max() ?? 0,
+                            celsius: latest.temperature.dieCelsius, pressure: latest.thermal.pressure)
     }
 
     /// How far the current P-cluster clock sits below the chip's top DVFS step (0...1; 0 when at/above).
     public static func cpuClockDropFraction(latest: SystemSnapshot, topology: CPUTopology?) -> Double {
-        guard let pMax = topology?.pFreqsMHz.max(), pMax > 0, latest.cpu.pFreqMHz < pMax else { return 0 }
-        return 1 - latest.cpu.pFreqMHz / pMax
+        ThrottleVerdict.clockDrop(clockMHz: latest.cpu.pFreqMHz, referenceMHz: topology?.pFreqsMHz.max() ?? 0)
     }
 
     /// Unified-memory bandwidth ceiling (GB/s): the per-chip spec value, raised to the observed

@@ -21,7 +21,9 @@ import SiliconScopeFleet
 /// blue/**red**/violet in the dropdown, and red means "critical" everywhere else in the app.
 public struct Ink: Sendable {
     public let r, g, b: Double
-    public init(_ r: Double, _ g: Double, _ b: Double) { (self.r, self.g, self.b) = (r, g, b) }
+    /// Opacity. The palette's own colours are solid; free memory is a tenth of white over the card.
+    public let a: Double
+    public init(_ r: Double, _ g: Double, _ b: Double, _ a: Double = 1) { (self.r, self.g, self.b, self.a) = (r, g, b, a) }
 
     /// Recovers the components of a `Color` so a primitive can quieten whatever it was handed.
     /// Needed because the atoms (`Bar`, `StackedBar`, `Sparkline`) receive colours, not tokens —
@@ -29,16 +31,16 @@ public struct Ink: Sendable {
     public init(_ color: Color) {
         #if os(macOS)
         let ns = NSColor(color).usingColorSpace(.sRGB) ?? NSColor(color)
-        (r, g, b) = (Double(ns.redComponent), Double(ns.greenComponent), Double(ns.blueComponent))
+        (r, g, b, a) = (Double(ns.redComponent), Double(ns.greenComponent), Double(ns.blueComponent), Double(ns.alphaComponent))
         #else
         var (cr, cg, cb, ca): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
         UIColor(color).getRed(&cr, green: &cg, blue: &cb, alpha: &ca)   // sRGB components
-        (r, g, b) = (Double(cr), Double(cg), Double(cb))
+        (r, g, b, a) = (Double(cr), Double(cg), Double(cb), Double(ca))
         #endif
     }
-    public var color: Color { Color(red: r, green: g, blue: b) }
+    public var color: Color { Color(red: r, green: g, blue: b, opacity: a) }
     #if os(macOS)
-    public var ns: NSColor { NSColor(srgbRed: r, green: g, blue: b, alpha: 1) }
+    public var ns: NSColor { NSColor(srgbRed: r, green: g, blue: b, alpha: a) }
     #endif
 
     /// The same colour, quieter — for LARGE areas.
@@ -52,7 +54,8 @@ public struct Ink: Sendable {
     /// Derived, not hand-picked: one rule, so a new colour cannot forget to have a quiet form.
     public var fill: Ink {
         let (h, sat, bri) = Ink.hsb(r, g, b)
-        return Ink.fromHSB(h, sat * 0.62, bri * 0.86)
+        let quiet = Ink.fromHSB(h, sat * 0.62, bri * 0.86)
+        return Ink(quiet.r, quiet.g, quiet.b, a)
     }
 
     // Pure arithmetic — no colour-space objects. `fill` is read on the 1 Hz path.
@@ -170,6 +173,15 @@ public enum Palette {
         public static let dim    = Color(red: 0.48, green: 0.51, blue: 0.57)
         public static let faint  = Color(red: 0.34, green: 0.37, blue: 0.42)
         public static let accent = Color(red: 0.36, green: 0.62, blue: 0.98)
+    }
+
+    /// A 0…1 load → the state ramp, for a quantity whose fullness is itself the reading (a disk).
+    public static func heat(fraction: Double) -> Color {
+        switch fraction {
+        case ..<0.55: return State.calm.color
+        case ..<0.82: return State.warn.color
+        default:      return State.critical.color
+        }
     }
 
     /// Temperature → the state ramp, on the silicon's own scale (`ThermalLimits`).

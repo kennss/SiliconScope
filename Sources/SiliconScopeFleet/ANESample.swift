@@ -1,7 +1,7 @@
 //
 //  File:      ANESample.swift
 //  Created:   2026-09-24
-//  Updated:   2026-09-24
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  How busy the Neural Engine was over one sampling slice — MEASURED residency, not a
 //             power proxy. The first direct ANE activity reading SiliconScope has had.

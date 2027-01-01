@@ -1,7 +1,7 @@
 //
 //  File:      CPUTopology.swift
 //  Created:   2026-06-08
-//  Updated:   2026-07-29
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Static Apple Silicon CPU topology: the two perf levels' core counts (sysctl), their
 //             names, and the per-cluster DVFS frequency tables (IORegistry).
@@ -39,19 +39,13 @@ public struct CPUTopology: Sendable, Codable {
     public let pLevelName: String?
     public let eLevelName: String?
 
-    /// Display labels, e.g. "Super" / "Performance" on M5 Max, "P-cores" / "E-cores" elsewhere.
-    public var pLabel: String { pLevelName ?? "P-cores" }
-    public var eLabel: String { eLevelName ?? "E-cores" }
-
-    /// Compact core breakdown for the window header: "2E+8P" when the levels are the familiar
-    /// Efficiency/Performance pair, "6 Super + 12 Performance" when they are not — a chip whose
-    /// levels have other names must not be described with letters that mean something else.
-    public var coreSummary: String {
-        guard let p = pLevelName, let e = eLevelName else { return "\(eCoreCount)E+\(pCoreCount)P" }
-        let classic = p.lowercased().hasPrefix("perf") && e.lowercased().hasPrefix("eff")
-        return classic ? "\(eCoreCount)E+\(pCoreCount)P"
-                       : "\(pCoreCount) \(p) + \(eCoreCount) \(e)"
+    private var levels: CoreLevels {
+        CoreLevels(pCount: pCoreCount, eCount: eCoreCount, pName: pLevelName, eName: eLevelName)
     }
+    /// How the levels are labelled and summed up on screen (CoreLevels, shared with the iPhone app).
+    public var pLabel: String { levels.pLabel }
+    public var eLabel: String { levels.eLabel }
+    public var coreSummary: String { levels.summary }
 
     public init(chipName: String, eCoreCount: Int, pCoreCount: Int,
                 eFreqsMHz: [Double], pFreqsMHz: [Double], gpuFreqsMHz: [Double],

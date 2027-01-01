@@ -107,7 +107,7 @@ public final class FleetPoller {
 
     private func resume() {
         let at = now()
-        for i in entries.indices { entries[i].resumed(at: at) }
+        for i in entries.indices { entries[i].resumed(at: at, interval: interval) }
         for id in Array(history.keys) { markGap(id) }
         if let last = localHistory.last, !last.isGap { localHistory.append(.gap(id: nextSampleID(), at: at)) }
         onChange?(.entries)
@@ -166,7 +166,7 @@ public final class FleetPoller {
                 saveLastSeen(entry)
             }
         case .failure(let e):
-            entry.failed(e, at: at)
+            entry.failed(e, at: at, interval: interval)
             if hadReadings, entry.metrics == nil {
                 markGap(id)
                 historyChanged = true

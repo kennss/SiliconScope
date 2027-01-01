@@ -10,7 +10,7 @@
 //             has no tailnet address of its own. The poller remembers machines, so the list is there the moment
 //             the app opens, and a machine at home says "No response" when the phone is away from it.
 //
-import Foundation
+import UIKit
 import SiliconScopeFleet
 
 @MainActor
@@ -19,12 +19,14 @@ final class FleetModel: ObservableObject {
         case add(PairingLink?)      // a new machine, from a link that was opened or from scratch
         case pair(FleetEntry)       // a listed machine that needs its token
         case rename(FleetEntry)
+        case detail(machine: String, MachineTile.Kind)   // what is behind a tile
 
         var id: String {
             switch self {
             case .add(let link):     return "add " + (link?.url ?? "")
             case .pair(let entry):   return "pair " + entry.id
             case .rename(let entry): return "rename " + entry.id
+            case .detail(let machine, let kind): return "detail \(machine) \(kind)"
             }
         }
     }
@@ -34,9 +36,26 @@ final class FleetModel: ObservableObject {
     @Published private(set) var tailscaleIsOff = false
     @Published var sheet: Sheet?
 
+    /// The page on screen: a machine's id, or the Fleet screen. Kept, so a phone on a stand comes back to
+    /// what it was showing.
+    @Published var page: String { didSet { UserDefaults.standard.set(page, forKey: "page") } }
+    static let fleetPage = ""
+
+    /// For a phone left on a stand. Asked less often then: a screen that is on all day should not keep
+    /// every machine busy answering it.
+    @Published var keepsScreenOn: Bool {
+        didSet {
+            UserDefaults.standard.set(keepsScreenOn, forKey: "keepsScreenOn")
+            applyKeepsScreenOn()
+        }
+    }
+
     let poller = FleetPoller(remembersMachines: true)
 
     init() {
+        page = UserDefaults.standard.string(forKey: "page") ?? Self.fleetPage
+        keepsScreenOn = UserDefaults.standard.bool(forKey: "keepsScreenOn")
+        applyKeepsScreenOn()
         poller.onChange = { [weak self] change in
             guard let self else { return }
             switch change {
@@ -47,7 +66,7 @@ final class FleetModel: ObservableObject {
             case .localNetworkBlocked:
                 self.localNetworkBlocked = self.poller.localNetworkBlocked
             case .history, .local:
-                break   // no screen shows these yet
+                break   // a page reads the history with the entries, which change after it
             }
         }
     }
@@ -58,4 +77,19 @@ final class FleetModel: ObservableObject {
     }
 
     func stop() { poller.stop() }
+
+    private func applyKeepsScreenOn() {
+        UIApplication.shared.isIdleTimerDisabled = keepsScreenOn
+        poller.interval = keepsScreenOn ? 10 : 3
+    }
+
+    /// This phone is off Tailscale and the machine is behind it: that is said about the phone, not
+    /// as an error of the machine's.
+    func waitsForTailscale(_ entry: FleetEntry) -> Bool { tailscaleIsOff && poller.waitsForTailnet(entry) }
+
+    /// Why a machine shows no readings.
+    func explanation(_ entry: FleetEntry) -> String {
+        if waitsForTailscale(entry) { return entry.lastSeenText().map { "Last seen \($0)" } ?? "Not reached yet" }
+        return entry.problemText() ?? "Connecting…"
+    }
 }

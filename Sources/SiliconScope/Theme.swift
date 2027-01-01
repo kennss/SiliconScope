@@ -3,18 +3,15 @@
 //  Created:   2026-06-08
 //  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
-//  Overview:  Shared visual language and reusable UI atoms (Card, Bar, KV, Sparkline, the
-//             WellChart / MirroredWellChart bar charts, PopoverButtonStyle), plus the Layout
-//             dimension tokens. The colours themselves are in SiliconScopeUI (Palette.swift), shared
-//             with the iPhone app and re-exported to this module from here.
-//             Restrained instrument-panel look: one accent, muted heat colors, dense
-//             monospaced typography. All in-app text is English.
-//  Notes:     Theme.heat(fraction) maps 0...1 load to green/amber/red. Cards are
-//             neutral (no per-card colors) so data — not chrome — carries the eye.
+//  Overview:  What only the Mac app's design has: the card with its menu-bar pin and Hide item, the
+//             line chart (Sparkline), menu-bar glyph sizes, the dashboard's grid and window
+//             dimensions, and PopoverButtonStyle. The design itself — colours, type, spacing, charts,
+//             meters, rows — is in SiliconScopeUI, shared with the iPhone app and re-exported to
+//             this module from here. All in-app text is English.
+//  Notes:     Cards are neutral (no per-card colors) so data — not chrome — carries the eye.
 //             Bottleneck.color lives here (UI layer) so SiliconScopeCore stays SwiftUI-free.
 //             Layout holds every fixed dimension, named by role; see docs/design-system.md.
-//             Layout.Row's fixed-vs-minHeight comments are load-bearing (#23/#25/#16), and
-//             Layout.hairline must never be scaled.
+//             Layout.Row's fixed-vs-minHeight comments are load-bearing (#23/#25/#16).
 //             Charts: bars (one per sample) in every card, dropdown and Fleet view; Sparkline's
 //             line only where bars cannot go — overlays, and the Inspector's memory. Line charts
 //             take MetricsEngine.History.lineWindow samples; bar charts as many of
@@ -27,302 +24,6 @@
 import SwiftUI
 import SiliconScopeCore
 @_exported import SiliconScopeUI
-
-enum Theme {
-    static let bg     = Palette.Surface.bg
-    static let panel  = Palette.Surface.panel
-    static let border = Palette.Surface.border
-    static let text   = Palette.Surface.text
-    static let dim    = Palette.Surface.dim
-    static let faint  = Palette.Surface.faint
-    static let accent = Palette.Surface.accent
-
-    /// Reference temperature in °C at which the heat ramp reads fully hot. Apple publishes no
-    /// thermal limit for these dies, so this is the app's own reference — named here so every
-    /// temperature colour and the Sensors trend axis agree instead of each carrying a literal.
-    static let hotCelsius: Double = 100
-
-    /// Load → the state ramp. SiliconScope carries colour in exactly THREE channels, and this ramp
-    /// is legitimate in each — but only when chosen, never as a fallback for an omitted argument
-    /// (docs/design-system.md §5.4):
-    ///
-    /// - **fill** — a meter's filled length (`Bar(encoding: .state)`, the memory-pressure strip).
-    ///   Only where the metric has no identity colour, or where the state *is* the identity.
-    /// - **border** — a card's edge (`Card(alert:)`). Reserved for a condition that must be
-    ///   findable at a glance across the whole dashboard, which is why it is not used for values.
-    /// - **text** — a value's foreground (process CPU %, sensor temperature, low battery). Often
-    ///   the only channel available: a 5 pt capsule cannot carry a legible border, and the 18 pt
-    ///   menu-bar glyph's badge slot is already spent on charge state.
-    ///
-    /// ⚠️ The low band is **neutral, not green** — see `Palette.State.calm`.
-    ///
-    /// ⚠️ Do NOT feed a temperature through this by dividing by `hotCelsius`: see `heat(celsius:)`.
-    static func heat(_ fraction: Double) -> Color {
-        switch fraction {
-        case ..<0.55: return Palette.State.calm.color
-        case ..<0.82: return Palette.State.warn.color
-        default:      return Palette.State.critical.color
-        }
-    }
-}
-
-extension Theme {
-    /// Temperature → the state ramp, on the silicon's own scale: see `Palette.heat(celsius:)`.
-    ///
-    /// `hotCelsius` stays what it is: the axis a temperature TREND is drawn against (headroom),
-    /// which is a different question from when to raise the colour.
-    static func heat(celsius: Double) -> Color { Palette.heat(celsius: celsius) }
-}
-
-// MARK: - UI scale
-
-/// App zoom and layout density — the only scale axis SiliconScope exposes.
-///
-/// **Why not Dynamic Type** (decision D1, docs/design-system.md §3.5): macOS "Larger Text" is an
-/// unbounded input, and this layout is already at its margin — the dense Memory column can exceed
-/// its fixed row height under some macOS text metrics (#25, a re-run of #23). A user who enlarged
-/// system text would re-trigger that overflow having never touched a SiliconScope setting. Owning
-/// the range keeps it clamped and testable.
-///
-/// **Why the store rather than an EnvironmentKey**: an environment value injected at the window
-/// root reaches exactly one of the app's eleven SwiftUI surfaces. The eight menu-bar dropdowns are
-/// each a separate `NSHostingController` root (`MetricBarController.makeEntry`) and Settings is a
-/// sibling `Scene`, so neither inherits it — and those hosting controllers are created once and
-/// never re-made, so anything captured at construction would be stale forever. Every root reads
-/// `@AppStorage(UIScale.zoomKey)` itself to invalidate, and the tokens read the store.
-enum UIScale {
-    static let zoomKey = "ui.zoom"
-    static let densityKey = "ui.density"
-
-    /// Allowed zoom steps.
-    ///
-    /// Floor is 0.9, not 0.85: `.caption` (9 pt) × 0.85 = 7.65 pt monospaced, and the 7 pt
-    /// disclosure chevron would fall to 5.95 pt. Ceiling is **provisional** — the real limit is
-    /// whatever `Layout.Row.dense` is measured to survive (docs/design-system.md §7 Q1).
-    static let steps: [CGFloat] = [0.9, 1.0, 1.15, 1.3]
-
-    static func registerDefaults() {
-        UserDefaults.standard.register(defaults: [zoomKey: 1.0, densityKey: Density.standard.rawValue])
-    }
-
-    /// Current zoom. Read from the store on every access rather than cached: `UserDefaults.standard`
-    /// is an in-memory dictionary after first use, so this is ~100 ns, and reading live means there
-    /// is no observer to keep in sync and no window where a token returns a stale scale.
-    static var current: CGFloat {
-        let v = CGFloat(UserDefaults.standard.double(forKey: zoomKey))
-        guard v > 0 else { return 1 }
-        return min(max(v, steps.first ?? 0.9), steps.last ?? 1.3)
-    }
-
-    static var density: Density {
-        Density(rawValue: UserDefaults.standard.string(forKey: densityKey) ?? "") ?? .standard
-    }
-
-    /// Menu-bar glyph scale, capped independently of `current`. macOS fixes the menu-bar height,
-    /// so a glyph can only grow WIDER — and Part B (#27) will put more items in the bar, where
-    /// width is the scarce resource on a notched Mac.
-    static var glyph: CGFloat { min(current, 1.15) }
-
-    /// Moves zoom one step up (+1) or down (-1). Returns the new value.
-    @discardableResult
-    static func step(_ direction: Int) -> CGFloat {
-        let now = current
-        let i = steps.firstIndex(where: { abs($0 - now) < 0.001 }) ?? steps.firstIndex(of: 1.0) ?? 1
-        let next = steps[min(max(i + direction, 0), steps.count - 1)]
-        UserDefaults.standard.set(Double(next), forKey: zoomKey)
-        return next
-    }
-
-    static func reset() { UserDefaults.standard.set(1.0, forKey: zoomKey) }
-
-    /// Scales a dimension, rounded to a half point so hairlines and 1 pt borders stay crisp.
-    static func scaled(_ value: CGFloat) -> CGFloat { (value * current * 2).rounded() / 2 }
-}
-
-/// Layout density. Affects SPACING only, never type — "smaller text" (zoom) and "tighter layout"
-/// (density) are different wishes, and conflating them into one slider is why a single control
-/// feels wrong. Matches iStat Menus' standard/compact menu-bar spacing split.
-enum Density: String, CaseIterable {
-    case standard, compact
-    var factor: CGFloat { self == .compact ? 0.75 : 1 }
-    var label: String { self == .compact ? "Compact" : "Standard" }
-}
-
-// MARK: - Type tokens
-
-extension Theme {
-
-    /// Semantic type roles. Size, weight and tracking are properties of the ROLE — never of the
-    /// call site. Phase 1 of the design-system pass (docs/design-system.md §3.1).
-    ///
-    /// Roles are assigned by MEANING, not by current size. Of the 15 sites at 9.5 pt today only
-    /// one is a card title; the rest are footnotes and SF Symbols. Migrating "everything 9.5 pt →
-    /// .sectionMajor" would put semibold + 1.5 tracking on an IP address. Phase 2 assigns each
-    /// site by what it *is*.
-    ///
-    /// ⚠️ SF Symbol point sizes are NOT typography — use `Icon.*` for those.
-    enum Role {
-        /// Card titles — the dashboard's top-level section label.
-        case sectionMajor
-        /// Sub-headers *inside* a card (MEMORY / BANDWIDTH) and table headers. Must stay visually
-        /// distinct from `.sectionMajor`: the two are vertically adjacent in the same card
-        /// (MemoryBandwidthCard, NetworkDiskCard), so collapsing them flattens a working
-        /// two-level hierarchy.
-        case sectionMinor
-        /// Dropdown section headers — accent-coloured and centered (`MenuSectionHeader`).
-        case sectionMenu
-        /// Footnotes, axis labels, explanatory text.
-        case caption
-        /// Secondary value on a row.
-        case detail
-        /// Default row label and value.
-        case body
-        /// Buttons and promoted values.
-        case emphasis
-        /// The single headline number on a card.
-        case headline
-    }
-
-    /// Weight axis, orthogonal to `Role`. Real usage is ~13 sizes × 4 weights and weight is NOT a
-    /// function of size — `MenuKV` distinguishes label from value by weight alone at the same
-    /// 11 pt. A single-axis scale that baked one weight per size would erase that everywhere.
-    ///
-    /// Section roles carry their own fixed weight and ignore this axis.
-    enum Emphasis { case plain, strong }
-
-    /// The font for a role.
-    ///
-    /// Deliberately a pure function returning `Font`, not a custom `ViewModifier`: the dashboard's
-    /// dominant energy cost is re-evaluating its body every tick (docs/energy-optimization.md §1),
-    /// and a `.ssFont()` modifier would add a `ModifiedContent` node plus an environment edge at
-    /// each of ~150 call sites. `.font(...)` is primitive and costs nothing extra.
-    ///
-    /// Phase 3 makes `size(_:)` a function of `ui.zoom`; because call sites name a role rather
-    /// than a number, that change lands in this file alone.
-    static func font(_ role: Role, _ emphasis: Emphasis = .plain) -> Font {
-        .system(size: size(role), weight: weight(role, emphasis), design: .monospaced)
-    }
-
-    /// Same role, proportional face — for text that is a NAME rather than a reading.
-    ///
-    /// Monospace is here to hold columns still: a value that changes every tick must not shift the
-    /// glyphs beside it. A card title sits in no column, so its monospacing buys nothing and costs
-    /// letter shapes — SF Mono's `G` is a `C` plus a short bar, and at 9.5pt dim that was enough to
-    /// make the CPU and GPU cards hard to tell apart at a glance (#36).
-    static func labelFont(_ role: Role, _ emphasis: Emphasis = .plain) -> Font {
-        .system(size: size(role), weight: weight(role, emphasis))
-    }
-
-    /// Letter spacing for a role, 0 where it has none. Applied at the call site with SwiftUI's
-    /// primitive `.tracking()`, for the same reason `font(_:_:)` is not a ViewModifier.
-    static func tracking(_ role: Role) -> CGFloat {
-        switch role {
-        case .sectionMajor: return 1.5
-        case .sectionMinor: return 1.2
-        case .sectionMenu:  return 1.0
-        default:            return 0
-        }
-    }
-
-    /// Scaled point size for a role.
-    ///
-    /// Clamped to a per-role floor rather than scaling freely: at the 0.9 step a role already at
-    /// 9 pt lands on 8.1 pt monospaced, which is past legibility on a dense panel. The clamp binds
-    /// only at the smallest step, so it never fights zooming *up*.
-    private static func size(_ role: Role) -> CGFloat {
-        let base = baseSize(role)
-        return max((base * UIScale.current * 2).rounded() / 2, floorSize(role))
-    }
-
-    private static func baseSize(_ role: Role) -> CGFloat {
-        switch role {
-        case .sectionMajor: return 9.5
-        case .sectionMinor: return 9
-        case .sectionMenu:  return 10
-        case .caption:      return 9
-        case .detail:       return 10.5
-        case .body:         return 11
-        case .emphasis:     return 12
-        case .headline:     return 14
-        }
-    }
-
-    /// Smallest point size a role may render at, whatever the zoom.
-    private static func floorSize(_ role: Role) -> CGFloat {
-        switch role {
-        case .sectionMajor, .sectionMinor, .sectionMenu, .caption: return 8.5
-        case .detail, .body:                                       return 9.5
-        case .emphasis, .headline:                                 return 11
-        }
-    }
-
-    private static func weight(_ role: Role, _ emphasis: Emphasis) -> Font.Weight {
-        switch role {
-        // Section roles are always heavy; the emphasis axis does not apply.
-        case .sectionMajor, .sectionMinor: return .semibold
-        case .sectionMenu:                 return .bold
-        case .caption:   return emphasis == .strong ? .semibold : .regular
-        case .detail:    return emphasis == .strong ? .medium   : .regular
-        case .body:      return emphasis == .strong ? .medium   : .regular
-        // `.emphasis` is a SIZE step whose modal weight is already medium (12 pt: 6 medium,
-        // 3 semibold, 2 regular), so `.plain` is medium here rather than regular.
-        case .emphasis:  return emphasis == .strong ? .semibold : .medium
-        // Every current headline-sized site is bold; `.strong` preserves them exactly in phase 2.
-        case .headline:  return emphasis == .strong ? .bold     : .semibold
-        }
-    }
-}
-
-// MARK: - Space, radius and icon tokens
-
-/// Stack spacing and padding, tuned to the MODAL value of each cluster so the common case does
-/// not move. (An earlier draft used round numbers and picked `card = 9`, a value that occurs zero
-/// times in the codebase — `spacing: 8` occurs 16 times.)
-///
-/// Applied in phase 2, which is a declared normalisation rather than a no-op: collapsing the 16
-/// padding and 14 spacing literals onto these seven tokens moves some sites by 1–4 pt. Values with
-/// documented intent are pinned instead of collapsed (see `cardGraphGap`).
-///
-/// Phase 3: every token below is scaled by `ui.zoom` AND by `ui.density`. Density touches spacing
-/// only — see `Density`.
-enum Space {
-    /// Required exactly-zero — `StackedBar` and `MenuStackedBar` depend on segments touching.
-    /// Never scaled: zero times anything is still zero, but stating it keeps the intent explicit.
-    static let none: CGFloat = 0
-    // Row gap inside a card. Was 2; tightened to 1 — at 2 the rows of a dense card read as a list
-    // of separate things rather than as one instrument panel, which is the look this app is for.
-    static var hair: CGFloat    { s(1) }   // ×16
-    static var tight: CGFloat   { s(4) }   // ×12
-    static var row: CGFloat     { s(6) }   // ×35 — dominant
-    static var card: CGFloat    { s(8) }   // ×16
-    static var section: CGFloat { s(12) }  // ×7
-    static var page: CGFloat    { s(20) }  // ×3
-    /// Gap between a `Card`'s last row and its fill-graph. Pinned, not collapsed into `section`:
-    /// the value is documented as "~one Bar tall" (#24), so it tracks the Bar atom's height
-    /// rather than the spacing scale.
-    static var cardGraphGap: CGFloat { s(14) }
-
-    private static func s(_ v: CGFloat) -> CGFloat {
-        (v * UIScale.current * UIScale.density.factor * 2).rounded() / 2
-    }
-}
-
-/// Corner radii. Three surface sizes, not seven arbitrary values.
-enum Radius {
-    /// Buttons, text fields and other controls (`PopoverButtonStyle`).
-    static var control: CGFloat { UIScale.scaled(7) }
-    /// Inset panels and badges *inside* a card — the warning banner, Inspector badges, Linux
-    /// metric blocks, Fleet tiles. The modal radius in the codebase (5 sites at 8).
-    static var panel: CGFloat { UIScale.scaled(8) }
-    /// Cards — the dashboard's top-level surface.
-    static var card: CGFloat { UIScale.scaled(9) }
-    /// Legend swatches. Deliberately NOT `height / 2` — these are 8×8 and 9×9 squares with a
-    /// softened corner; a pill rule would render them as circles and change the legend's look.
-    static var swatch: CGFloat { UIScale.scaled(2) }
-    /// Capsules — meters and tracks, where fully rounded is the intent. Takes an ALREADY-SCALED
-    /// height, so it must not scale again.
-    static func pill(_ height: CGFloat) -> CGFloat { height / 2 }
-}
 
 /// Menu-bar glyph metrics — the AppKit rasterisers in `MenuBarGlyph` / `MenuBarIcon`.
 ///
@@ -351,19 +52,6 @@ enum Glyph {
     private static func g(_ v: CGFloat) -> CGFloat { (v * UIScale.glyph * 2).rounded() / 2 }
 }
 
-/// SF Symbol point sizes. Separate from `Theme.Role` because a symbol is not text: it has no
-/// weight/tracking axis and does not belong in the type scale.
-enum Icon {
-    /// Disclosure chevrons. Floored at 7 pt — below that a chevron reads as a smudge.
-    static var micro: CGFloat { max(UIScale.scaled(7), 7) }
-    static var small: CGFloat { UIScale.scaled(9) }
-    static var medium: CGFloat { UIScale.scaled(10) }
-    static var large: CGFloat { UIScale.scaled(11) }
-    /// Empty-state / error symbols that carry a whole view (Fleet pairing prompts). The only
-    /// icon size that is a focal point rather than an adornment.
-    static var hero: CGFloat { UIScale.scaled(26) }
-}
-
 /// Fixed layout dimensions, named by ROLE rather than by value.
 ///
 /// Phase 0 of the design-system pass (docs/design-system.md §3.4): these are definitions only —
@@ -379,6 +67,11 @@ enum Icon {
 /// documents which it must be and why; collapsing them into "just row heights" is exactly how
 /// #23/#25/#16 were introduced.
 enum Layout {
+    // Shared with the iPhone app (SiliconScopeUI, DesignTokens.swift).
+    typealias Column = Sizes.Column
+    typealias Meter = Sizes.Meter
+    typealias Dot = Sizes.Dot
+    static let hairline = Sizes.hairline
 
     /// Dashboard grid row heights (`DashboardView`). On the dashboard these are resting heights:
     /// a window with height to spare grows its rows from here (`FillingRows`), never below.
@@ -425,69 +118,6 @@ enum Layout {
         static var mainWindowMin: CGSize { CGSize(width: UIScale.scaled(640), height: UIScale.scaled(600)) }
     }
 
-    /// Text-bearing column widths. These are the sites that TRUNCATE to "…" under zoom, so they
-    /// must scale — or, better, become intrinsic. The process table is slated to move to `Grid`
-    /// + `.gridColumnAlignment` in phase 2, which removes the first three entirely.
-    enum Column {
-        /// Five digits in the caption face: a PID is an identifier, so it is quiet and narrow and
-        /// the NAME column gets the width.
-        static var processPID: CGFloat { UIScale.scaled(44) }
-        static var processCPU: CGFloat { UIScale.scaled(54) }
-        /// "10.8 GB" / "356 MB" — sized to `formatProcessMemory`, not to raw megabytes.
-        static var processMemory: CGFloat { UIScale.scaled(64) }
-        /// Engine/state label in the AI cockpit rows.
-        static var stateLabel: CGFloat { UIScale.scaled(42) }
-        /// Menu-bar dropdown trend rows: label column + right-aligned value column.
-        static var trendLabel: CGFloat { UIScale.scaled(28) }
-        static var trendValue: CGFloat { UIScale.scaled(56) }
-        /// CPU dropdown frequency readout.
-        static var frequency: CGFloat { UIScale.scaled(64) }
-        /// Sensors dropdown: temperature value and fan RPM.
-        static var sensorValue: CGFloat { UIScale.scaled(44) }
-        static var fanValue: CGFloat { UIScale.scaled(70) }
-        /// Inline meter track beside a sensor / fan reading in the dropdowns.
-        static var sensorBar: CGFloat { UIScale.scaled(60) }
-        /// Port field in the Add Machine sheet.
-        static var portField: CGFloat { UIScale.scaled(90) }
-    }
-
-    /// Meter and chart heights.
-    enum Meter {
-        /// `Bar`'s capsule track — the app's default meter.
-        static var bar: CGFloat { UIScale.scaled(5) }
-        /// Memory composition strip under the headline figure.
-        static var strip: CGFloat { UIScale.scaled(4) }
-        /// Battery fill in the dropdown.
-        static var battery: CGFloat { UIScale.scaled(7) }
-        /// `MenuStackedBar` in dropdowns.
-        static var stacked: CGFloat { UIScale.scaled(9) }
-        /// Inline sparkline beside a value.
-        static var sparkline: CGFloat { UIScale.scaled(26) }
-        /// Trace inside a compact list row in the combined popover.
-        static var sparklineListRow: CGFloat { UIScale.scaled(15) }
-        /// A labelled well sharing a card column with other rows (the Bandwidth bars and the
-        /// memory trend, stacked as a pair): the label strip plus a plot about 18 pt tall.
-        static var wellCompact: CGFloat { UIScale.scaled(34) }
-        /// The least height of a Sensors group's bar well: the narrow layout, or a card
-        /// scrolling past an opened group.
-        static var wellLeast: CGFloat { UIScale.scaled(14) }
-        /// A labelled well chart in a dropdown: the label strip plus a plot about 32 pt tall —
-        /// taller than a card's, because in a popover the chart is the panel's main content.
-        static var wellDropdown: CGFloat { UIScale.scaled(46) }
-        /// A mirrored rate chart (↑ above, ↓ below one baseline) with its peak line: the height
-        /// the two stacked rate traces it replaced took, plus room for both halves to read.
-        static var mirrored: CGFloat { UIScale.scaled(66) }
-    }
-
-    /// Status dots and legend swatches.
-    enum Dot {
-        static var status: CGFloat { UIScale.scaled(7) }
-        static var verdict: CGFloat { UIScale.scaled(8) }
-        static var swatch: CGFloat { UIScale.scaled(8) }
-        static var menuSwatch: CGFloat { UIScale.scaled(9) }
-        static var linux: CGFloat { UIScale.scaled(6) }
-    }
-
     /// Controls.
     enum Control {
         /// `PopoverButtonStyle` — uniform button height across every menu-bar surface.
@@ -499,10 +129,6 @@ enum Layout {
         static var iconWidth: CGFloat { UIScale.scaled(15) }
     }
 
-    /// A one-point separator rule.
-    /// ⚠️ **Never scales.** A hairline multiplied by `ui.zoom` stops being a hairline and starts
-    /// being a border; it stays 1 pt at every zoom level.
-    static let hairline: CGFloat = 1
 }
 
 extension Bottleneck {
@@ -516,52 +142,6 @@ extension Bottleneck {
         case .bandwidthBound:   return Theme.heat(0.7)   // a known limiter, expected
         case .thermalThrottled: return Theme.heat(1)
         case .memoryPressured:  return Theme.heat(1)
-        }
-    }
-}
-
-extension AIRuntimeKind {
-    /// SF Symbol shown beside the runtime name in the cockpit.
-    var symbol: String {
-        switch self {
-        case .ollama:   return "shippingbox.fill"
-        case .llamaCpp: return "terminal.fill"
-        case .lmStudio: return "macwindow"
-        case .mlx:      return "cpu.fill"
-        case .rapidMLX: return "hare.fill"
-        case .mlxDSpark: return "sparkles"   // speculative decoding — the drafter's "spark"
-        case .mtplx:    return "forward.fill"   // several tokens drafted ahead by the model's own MTP heads
-        case .ds4:      return "fish.fill"      // DeepSeek's whale — DS4 is built around its models
-        case .exo:      return "point.3.connected.trianglepath.dotted"   // distributed cluster
-        // On-device apps, not servers: a waveform reads as "audio in, text out", which is what
-        // both of these do on the Neural Engine.
-        case .spectalo:   return "captions.bubble.fill"
-        case .spectaling: return "waveform"
-        case .jan, .gpt4all, .vllm, .omlx, .other: return "brain"
-        }
-    }
-
-    /// Servers take the accent; the on-device apps take the ANE's own colour, because that is the
-    /// engine they light up and the card sits beside the one that shows it.
-    var color: Color {
-        switch self {
-        case .spectalo, .spectaling: return Palette.ane.color
-        default:                     return Theme.accent
-        }
-    }
-}
-
-/// Identity colour per sensor group, so the Sensors card's chart and its rows agree: each row
-/// carries a swatch in the colour of its own line. Lives here (UI layer) for the same reason
-/// `Bottleneck.color` does — `SiliconScopeCore` stays SwiftUI-free.
-extension SensorCategory {
-    var color: Color {
-        switch self {
-        case .cpu:     return Palette.pCPU.color
-        case .gpu:     return Palette.gpu.color
-        case .memory:  return Palette.memory.color
-        case .battery: return Palette.eCPU.color
-        case .other:   return Theme.dim
         }
     }
 }
@@ -582,53 +162,6 @@ extension MemoryBudget.Risk {
         case .swapping: return "swapping"
         }
     }
-}
-
-/// Formats a Celsius value in the user's chosen unit.
-func formatTemperature(_ celsius: Double, fahrenheit: Bool) -> String {
-    fahrenheit
-        ? String(format: "%.0f°F", celsius * 9.0 / 5.0 + 32.0)
-        : String(format: "%.0f°C", celsius)
-}
-
-/// Human-readable transfer rate (B/s, KB/s, MB/s, GB/s).
-func formatRate(_ bytesPerSec: Double) -> String {
-    let v = max(0, bytesPerSec)
-    if v >= 1_000_000_000 { return String(format: "%.1f GB/s", v / 1_000_000_000) }
-    if v >= 1_000_000     { return String(format: "%.1f MB/s", v / 1_000_000) }
-    if v >= 1_000         { return String(format: "%.0f KB/s", v / 1_000) }
-    return String(format: "%.0f B/s", v)
-}
-
-/// A process's memory in the table: MB under a gigabyte, one-decimal GB above ("10.8 GB", not
-/// "11107 MB"), so the column stays narrow enough to leave the NAME column its width.
-func formatProcessMemory(_ bytes: UInt64) -> String {
-    let mb = Double(bytes) / (1024 * 1024)
-    return mb >= 1024 ? String(format: "%.1f GB", mb / 1024) : String(format: "%.0f MB", mb)
-}
-
-/// Human-readable byte size (MB, GB, TB).
-func formatBytes(_ bytes: UInt64) -> String {
-    let v = Double(bytes)
-    if v >= 1_000_000_000_000 { return String(format: "%.2f TB", v / 1_000_000_000_000) }
-    if v >= 1_000_000_000     { return String(format: "%.0f GB", v / 1_000_000_000) }
-    if v >= 1_000_000         { return String(format: "%.0f MB", v / 1_000_000) }
-    return "\(bytes) B"
-}
-
-/// "2.39 / 4.00 TB" — a part and its whole, sharing ONE unit, scaled by the WHOLE so the two
-/// numbers are directly comparable. The same shape as the Memory card's "37.8 / 64 GB".
-///
-/// Formatting each side separately ("2.39 TB / 4.00 TB") repeats the unit and is what pushed the
-/// Disk row past its column and into a truncation (§5.2's type change made the row wider).
-func formatBytesOfTotal(_ part: UInt64, _ total: UInt64) -> String {
-    let t = Double(total)
-    let (scale, unit, decimals): (Double, String, Int) =
-        t >= 1_000_000_000_000 ? (1_000_000_000_000, "TB", 2)
-        : t >= 1_000_000_000   ? (1_000_000_000, "GB", 0)
-        : t >= 1_000_000       ? (1_000_000, "MB", 0)
-        : (1, "B", 0)
-    return String(format: "%.\(decimals)f / %.\(decimals)f %@", Double(part) / scale, t / scale, unit)
 }
 
 /// How a dashboard card hides itself. The dashboard sets one on each of its cards; anywhere else
@@ -681,17 +214,7 @@ struct Card<Content: View, Graph: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.hair) {
             HStack(spacing: Space.row) {
-                // Neutral, one step brighter than a footnote — NOT the accent.
-                //
-                // §5.1's fix was "accent at reduced opacity", and it worked in isolation: it
-                // separated a card's name from its smallest print. But once the palette gave blue
-                // a meaning (the CPU subsystem), eight blue headers competed with the data for the
-                // one hue that says "CPU". Colour belongs to the readings; a title earns its rank
-                // from weight, tracking and brightness, which is what `dim` over `faint` gives it.
-                Text(title.uppercased())
-                    .font(Theme.labelFont(.sectionMajor))
-                    .tracking(Theme.tracking(.sectionMajor))
-                    .foregroundStyle(Theme.dim)
+                CardTitle(title)
                 Spacer(minLength: 0)
                 if let pin = menuBarPin { MenuBarPin(isOn: pin) }
             }
@@ -707,16 +230,7 @@ struct Card<Content: View, Graph: View>: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.top, Space.cardGraphGap)   // breathing room between the last Bar and the chart (~one Bar tall)
         }
-        .padding(.horizontal, Space.card)
-        .padding(.vertical, Space.tight)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: Radius.card))
-        // In a warning state the card border is tinted (amber = elevated, red = critical) so the
-        // user can see AT A GLANCE which metric is under pressure — not just a global banner (#18).
-        .overlay(RoundedRectangle(cornerRadius: Radius.card)
-            .strokeBorder(alert ?? Theme.border, lineWidth: alert == nil ? 1 : 1.5))
-        // Clip last so the chart's area gradient respects the rounded corners.
-        .clipShape(RoundedRectangle(cornerRadius: Radius.card))
+        .cardSurface(alert: alert)
     }
 }
 
@@ -724,137 +238,6 @@ extension Card where Graph == EmptyView {
     /// Graphless card (most cards): keeps existing `Card(title:) { ... }` call sites working.
     init(title: String, menuBarPin: Binding<Bool>? = nil, alert: Color? = nil, @ViewBuilder content: () -> Content) {
         self.init(title: title, menuBarPin: menuBarPin, alert: alert, content: content, graph: { EmptyView() })
-    }
-}
-
-/// A thin labelled progress bar (0...1).
-struct Bar: View {
-    /// What the bar's COLOUR means.
-    ///
-    /// ⚠️ A `Bar` must not change encoding based on whether an argument was passed. The retired
-    /// `color ?? Theme.heat(value)` fall-through meant 2 of 9 call sites silently read as a state
-    /// ramp while the other 7 read as identity — the same visual grammar carrying two meanings,
-    /// decided by an omission (docs/design-system.md §5.4).
-    enum Encoding {
-        /// The colour names WHAT this is (E-cores amber, GPU green, ANE purple). The reading is
-        /// the bar's length; the colour is a label and never moves.
-        case identity(Color)
-        /// The colour IS the reading, on `Theme.heat`'s green→amber→red ramp. Correct only where
-        /// the metric has no identity colour of its own — disk fullness is the one such bar.
-        ///
-        /// State is derived from the bar's own `value`: every call site in the app fills and
-        /// colours from the same number. A bar whose length and state diverge (a usage bar tinted
-        /// by pressure) would need `.state(of:)`; none exists, so it is not modelled.
-        case state
-    }
-
-    let label: String
-    let value: Double
-    let detail: String
-    let encoding: Encoding
-
-    /// Volume by area: the filled capsule is one of the largest colour surfaces on the dashboard,
-    /// so it takes the quiet form of its identity. The row's VALUE beside it keeps the full tone —
-    /// a thin mark can be vivid where a block cannot.
-    private var fillColor: Color {
-        switch encoding {
-        case .identity(let color): return Ink(color).fill.color
-        case .state:               return Theme.heat(value)   // already a muted ramp
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.hair) {
-            // Label recedes, reading leads — the same row grammar `KV` and `LegendRow` already
-            // use. `Bar` was the outlier: its label was BIGGER (11 vs 10.5) and brighter than the
-            // number beside it, so every card asked you to read the caption first (§5.2).
-            //
-            // The two sizes are SWAPPED rather than both raised to `.body`: the row's total width
-            // demand is unchanged, which matters because the Disk column's detail ("free 1.61 TB /
-            // 4.00 TB") wraps to two lines the moment the row asks for more room.
-            HStack(spacing: Space.row) {
-                Text(label)
-                    .font(Theme.font(.detail))
-                    .foregroundStyle(Theme.dim)
-                Spacer()
-                Text(detail)
-                    .font(Theme.font(.body))
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(1)
-                    // Shrink, don't truncate: the Disk column's "2.39 / 4.00 TB" lost its total to
-                    // an ellipsis at the narrower window widths. A number that has been cut short
-                    // is worse than a slightly smaller one — it reads as a different number.
-                    .minimumScaleFactor(0.8)
-            }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.06))
-                    Capsule().fill(fillColor)
-                        .frame(width: max(2, geo.size.width * min(1, max(0, value))))
-                }
-            }
-            .frame(height: 5)
-        }
-    }
-}
-
-/// A composition bar: adjacent colored segments (e.g. memory Wired/Active/Compressed/Free).
-struct StackedBar: View {
-    let segments: [(fraction: Double, color: Color)]
-    var height: CGFloat = 8
-
-    var body: some View {
-        GeometryReader { geo in
-            HStack(spacing: Space.none) {
-                ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
-                    // Quiet form — this bar spans the card. Its legend swatches keep the full tone,
-                    // which is what lets an 8 pt square still identify its segment.
-                    Ink(segment.color).fill.color
-                        .frame(width: max(0, geo.size.width * min(1, segment.fraction)))
-                }
-            }
-        }
-        .frame(height: height)
-        .clipShape(RoundedRectangle(cornerRadius: height / 2))
-    }
-}
-
-/// Small colored dot + label + value, for stacked-bar legends.
-struct LegendRow: View {
-    let color: Color
-    let key: String
-    let value: String
-
-    var body: some View {
-        HStack(spacing: Space.row) {
-            RoundedRectangle(cornerRadius: Radius.swatch).fill(color).frame(width: Layout.Dot.swatch, height: Layout.Dot.swatch)
-            // "Compressed" wrapped onto a second line in the Memory column, making that one legend
-            // row taller than its siblings and breaking the list's rhythm. Row text shrinks; it
-            // never wraps and never truncates.
-            Text(key).font(Theme.font(.body)).foregroundStyle(Theme.dim)
-                .lineLimit(1).minimumScaleFactor(0.8)
-            Spacer(minLength: Space.tight)
-            Text(value).font(Theme.font(.body)).foregroundStyle(Theme.text)
-                .lineLimit(1).minimumScaleFactor(0.85)
-                .layoutPriority(1)   // the reading keeps its size; the label gives way first
-        }
-    }
-}
-
-struct KV: View {
-    let key: String
-    let value: String
-    var valueColor: Color = Theme.text
-
-    var body: some View {
-        HStack {
-            Text(key).font(Theme.font(.body)).foregroundStyle(Theme.dim)
-                .lineLimit(1).minimumScaleFactor(0.8)
-            Spacer(minLength: Space.tight)
-            Text(value).font(Theme.font(.body)).foregroundStyle(valueColor)
-                .lineLimit(1).minimumScaleFactor(0.85)
-                .layoutPriority(1)
-        }
     }
 }
 
@@ -1020,231 +403,6 @@ private struct SparkTraceShape: Shape {
             }
         }
         return path
-    }
-}
-
-/// Three evenly spaced horizontal guide lines across the rect, `snapped` to whole points or not.
-private struct GuideLines: Shape {
-    var snapped = true
-
-    func path(in rect: CGRect) -> Path {
-        var g = Path()
-        for k in 1...3 {
-            var y = rect.height * CGFloat(k) / 4
-            if snapped { y = y.rounded() }
-            g.move(to: CGPoint(x: rect.minX, y: rect.minY + y))
-            g.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + y))
-        }
-        return g
-    }
-}
-
-// MARK: - Well charts
-
-/// The recessed box a well chart sits in: darker than the card, a hairline edge, and three faint
-/// guide lines. It gives a chart a place of its own in the card, instead of floating on it.
-/// Guides are left out of a well too short for them to read as anything but texture.
-private struct ChartWell<Content: View>: View {
-    var guides = true
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        content
-            .background {
-                if guides {
-                    GeometryReader { geo in
-                        if geo.size.height >= 30 {
-                            GuideLines().stroke(Color.white.opacity(0.05), lineWidth: 0.5)
-                        }
-                    }
-                }
-            }
-            .background(Theme.bg.opacity(0.7), in: RoundedRectangle(cornerRadius: Radius.swatch * 2))
-            .overlay(RoundedRectangle(cornerRadius: Radius.swatch * 2).strokeBorder(Theme.border, lineWidth: 0.5))
-            .clipShape(RoundedRectangle(cornerRadius: Radius.swatch * 2))
-            .accessibilityHidden(true)
-    }
-}
-
-/// Bar pitch for well charts, in points: a bar and the gap after it. Fixed rather than stretched,
-/// so a wider chart shows more of the past instead of fatter bars.
-private enum BarPitch {
-    static var bar: CGFloat { UIScale.scaled(3) }
-    static var gap: CGFloat { UIScale.scaled(1) }
-
-    /// Bar width and pitch on the pixel grid, never under one pixel each.
-    static func snapped(scale: CGFloat) -> (bar: CGFloat, pitch: CGFloat) {
-        func snap(_ v: CGFloat) -> CGFloat { max((v * scale).rounded(), 1) / scale }
-        let b = snap(bar)
-        return (b, b + snap(gap))
-    }
-
-    /// How many samples a chart `width` points wide shows. Anything printed about the chart (its
-    /// peak) must be taken over exactly these, not over the whole buffer.
-    static func fitting(width: CGFloat, scale: CGFloat) -> Int {
-        let (b, p) = snapped(scale: scale)
-        return max(0, Int((width + p - b) / p))
-    }
-}
-
-/// One series as dense bars, newest at the right edge, as many of the most recent samples as fit
-/// the width. `side` says where they stand: on the bottom edge (`.full`), or on the middle line,
-/// rising (`.upper`) or hanging (`.lower`) — the two halves of a mirrored chart.
-///
-/// One bar is one sample — nothing is drawn between ticks that was not read. A gap (`.nan`, a tick
-/// that was not measured — MetricDemand.swift) draws nothing, while a measured value never draws
-/// less than one pixel, so "measured zero" and "not measured" stay distinguishable.
-/// Bars are snapped to the pixel grid (`scale` = the display's) so they stay crisp at any zoom.
-private struct BarSeriesShape: Shape {
-    enum Side {
-        case full, upper, lower
-
-        /// One gradient over the side's whole extent, base to tip: a bar's top is as strong as its
-        /// height has earned. Resolved against the chart's frame, as the bars are.
-        func ink(_ color: Color) -> LinearGradient {
-            let colors = [Ink(color).fill.color.opacity(0.35), color.opacity(0.95)]
-            switch self {
-            case .full:  return LinearGradient(colors: colors, startPoint: .bottom, endPoint: .top)
-            case .upper: return LinearGradient(colors: colors, startPoint: .center, endPoint: .top)
-            case .lower: return LinearGradient(colors: colors, startPoint: .center, endPoint: .bottom)
-            }
-        }
-    }
-
-    let values: [Double]
-    let top: Double
-    let side: Side
-    let scale: CGFloat
-
-    /// The middle line a mirrored chart's halves share, on whole points.
-    static func midline(_ height: CGFloat) -> CGFloat { (height / 2).rounded() }
-
-    func path(in rect: CGRect) -> Path {
-        var bars = Path()
-        let width = rect.width, height = rect.height
-        guard top > 0, width > 0, height > 0, !values.isEmpty, scale > 0 else { return bars }
-        // `baseline` is where bars stand; `extent` how far they may grow (negative = upward).
-        let baseline: CGFloat, extent: CGFloat
-        switch side {
-        case .full:
-            baseline = height; extent = -height
-        case .upper:
-            let mid = Self.midline(height); baseline = mid; extent = -(mid - 1)
-        case .lower:
-            let mid = Self.midline(height); baseline = mid; extent = height - mid - 1
-        }
-        func snap(_ v: CGFloat) -> CGFloat { (v * scale).rounded() / scale }
-        let (bar, pitch) = BarPitch.snapped(scale: scale)
-        let shown = values.suffix(BarPitch.fitting(width: width, scale: scale))
-        let minHeight = 1 / scale
-        for (k, v) in shown.reversed().enumerated() where v.isFinite {
-            let x = snap(width - bar - CGFloat(k) * pitch)
-            let h = max(minHeight, snap(CGFloat(min(1, max(0, v / top))) * abs(extent)))
-            let y = extent < 0 ? baseline - h : baseline
-            bars.addRect(CGRect(x: rect.minX + x, y: rect.minY + y, width: bar, height: h))
-        }
-        return bars
-    }
-}
-
-/// The hairline a mirrored chart's halves meet on.
-private struct MidlineShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let y = rect.minY + BarSeriesShape.midline(rect.height)
-        var p = Path()
-        p.move(to: CGPoint(x: rect.minX, y: y)); p.addLine(to: CGPoint(x: rect.maxX, y: y))
-        return p
-    }
-}
-
-/// One series, filled, in its own well. A utilisation series reads on 0…1 (`ceiling` 1); a rate
-/// passes nil and reads on 0…its own peak, which the chart then prints so the height means
-/// something. The label and peak sit in their own strip at the top of the well, so a reading at
-/// 100 % fills the plot without running under its own label.
-struct WellChart: View {
-    let values: [Double]
-    let color: Color
-    var label: String? = nil
-    /// The current reading, printed at the right of the label strip. The newest bar already shows
-    /// it as a height, so a chart with this needs no separate meter row above it.
-    var value: String? = nil
-    /// Fixed top of the axis, or nil to scale to the shown bars' own peak (and print it).
-    var ceiling: Double? = 1
-    var format: (Double) -> String = { String(format: "%.0f", $0) }
-    @Environment(\.displayScale) private var displayScale
-
-    var body: some View {
-        ChartWell {
-            GeometryReader { geo in
-                let shown = Array(values.suffix(BarPitch.fitting(width: geo.size.width, scale: displayScale)))
-                let peak = shown.withoutGaps.max() ?? 0
-                let top = ceiling ?? peak
-                VStack(spacing: 0) {
-                    if label != nil || value != nil || ceiling == nil {
-                        HStack(spacing: Space.tight) {
-                            if let label {
-                                Text(label).font(Theme.font(.caption, .strong)).foregroundStyle(color)
-                                    .minimumScaleFactor(0.8)
-                            }
-                            Spacer(minLength: 0)
-                            if let value {
-                                Text(value).font(Theme.font(.detail)).foregroundStyle(Theme.text)
-                                    .minimumScaleFactor(0.7).layoutPriority(1)
-                            }
-                            if ceiling == nil, peak > 0 {
-                                Text(format(peak)).font(Theme.font(.caption)).foregroundStyle(Theme.faint)
-                            }
-                        }
-                        .lineLimit(1)
-                        .padding(.horizontal, Space.tight)
-                        .padding(.top, Space.hair)
-                    }
-                    BarSeriesShape(values: shown, top: top, side: .full, scale: displayScale)
-                        .fill(BarSeriesShape.Side.full.ink(color))
-                }
-            }
-        }
-    }
-}
-
-/// Two rates around one baseline: `up` rises above it, `down` hangs below, each on 0…its own peak.
-/// Upload and download differ by orders of magnitude, so a shared axis would flatten one of them;
-/// separate axes stay honest because each peak is printed, on a line above the well rather than
-/// over the data.
-struct MirroredWellChart: View {
-    let up: [Double]
-    let down: [Double]
-    let upColor: Color
-    let downColor: Color
-    var format: (Double) -> String = formatRate
-    @Environment(\.displayScale) private var displayScale
-
-    var body: some View {
-        GeometryReader { geo in
-            // The well spans the full width, so this is the bar count it draws.
-            let n = BarPitch.fitting(width: geo.size.width, scale: displayScale)
-            let upShown = Array(up.suffix(n)), downShown = Array(down.suffix(n))
-            let upPeak = upShown.withoutGaps.max() ?? 0
-            let downPeak = downShown.withoutGaps.max() ?? 0
-            VStack(alignment: .leading, spacing: Space.hair) {
-                HStack(spacing: Space.tight) {
-                    Text("peak").foregroundStyle(Theme.faint)
-                    Text("↑ " + format(upPeak)).foregroundStyle(upColor.opacity(0.85))
-                    Text("↓ " + format(downPeak)).foregroundStyle(downColor.opacity(0.85))
-                }
-                .font(Theme.font(.caption))
-                .lineLimit(1).minimumScaleFactor(0.8)
-                ChartWell(guides: false) {
-                    ZStack {
-                        MidlineShape().stroke(Color.white.opacity(0.10), lineWidth: 1 / displayScale)
-                        BarSeriesShape(values: upShown, top: upPeak, side: .upper, scale: displayScale)
-                            .fill(BarSeriesShape.Side.upper.ink(upColor))
-                        BarSeriesShape(values: downShown, top: downPeak, side: .lower, scale: displayScale)
-                            .fill(BarSeriesShape.Side.lower.ink(downColor))
-                    }
-                }
-            }
-        }
     }
 }
 

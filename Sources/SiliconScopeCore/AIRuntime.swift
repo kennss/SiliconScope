@@ -1,9 +1,9 @@
 //
 //  File:      AIRuntime.swift
 //  Created:   2026-06-14
-//  Updated:   2026-10-22
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
-//  Overview:  Catalog + identity for local AI runtimes (Ollama, llama.cpp, LM Studio,
+//  Overview:  Recognises the local AI runtimes (Ollama, llama.cpp, LM Studio,
 //             MLX, Rapid-MLX, mlx-dspark, MTPLX, DS4, Jan, GPT4All, vLLM, exo). Pure logic — no
 //             syscalls; consumes the path/args that ProcessSampler already resolved.
 //  Notes:     proc_name truncates to 15 chars, so the executable PATH is the primary
@@ -11,77 +11,18 @@
 //             llama-server child, so basename alone would misclassify it as llama.cpp.
 //             Resolution is two-stage: bundle/well-known-dir first (authoritative), then
 //             basename/args. argv is only present for AI-candidate basenames (gated read).
+//             The kinds themselves and their names are in SiliconScopeFleet (AIRuntimeKind.swift).
 //
 import Foundation
 
-public enum AIRuntimeKind: String, Sendable, CaseIterable, Codable {
-    case ollama, llamaCpp, lmStudio, mlx, rapidMLX, mlxDSpark, jan, gpt4all, vllm, exo, omlx
-    /// MTPLX (youssofal/MTPLX): MLX-native, runs a model's own MTP heads as its speculative drafter.
-    /// `mtplx serve` / `mtplx start`, or the MTPLX.app — OpenAI-compatible on 127.0.0.1:8000.
-    case mtplx
-    /// DS4 / DwarfStar (antirez/ds4): a C engine specialised for DeepSeek V4 Flash and kin.
-    /// `ds4-server` is OpenAI-compatible on 127.0.0.1:8000 (`--port N`, ds4_server.c); the other
-    /// binaries (`ds4`, `ds4-agent`, `ds4-bench`, `ds4-eval`) load a model but serve nothing.
-    case ds4
-    /// On-device AI **apps** rather than model servers: they run Core ML / WhisperKit inference on
-    /// the ANE and never open a port. Detected because the question this card answers is "what is
-    /// driving the silicon", and an ASR app driving the Neural Engine is exactly that — indeed the
-    /// workload SiliconScope was built to watch in the first place.
-    case spectalo, spectaling
-    /// An AI process a NEWER build recognised and this one does not. Decode-only: `match` never
-    /// returns it. Without it, one unknown raw value fails the whole `SystemSnapshot` and takes a
-    /// recording down with it — the same trap `GlyphMode` hit.
-    case other
-
-    public var displayName: String {
-        switch self {
-        case .ollama:   return "Ollama"
-        case .llamaCpp: return "llama.cpp"
-        case .lmStudio: return "LM Studio"
-        case .mlx:      return "MLX"
-        case .rapidMLX: return "Rapid-MLX"
-        case .mlxDSpark: return "mlx-dspark"
-        case .jan:      return "Jan"
-        case .gpt4all:  return "GPT4All"
-        case .vllm:     return "vLLM"
-        case .exo:      return "exo"
-        case .omlx:     return "oMLX"
-        case .mtplx:    return "MTPLX"
-        case .ds4:      return "DS4"
-        case .spectalo:   return "Spectalo"
-        case .spectaling: return "SpectaLing"
-        case .other:      return "AI runtime"
-        }
-    }
-
-    /// Whether this runtime can expose a local HTTP API at all.
-    ///
-    /// The on-device apps cannot: they run Core ML in-process and never open a port, so telling
-    /// their user to "start its local server" is advice for a thing that does not exist. A monitor
-    /// that instructs is already past describing (instrument, not nanny) — instructing something
-    /// impossible is worse.
-    public var servesAPI: Bool {
-        switch self {
-        case .spectalo, .spectaling, .other: return false
-        default:                             return true
-        }
-    }
-
-    /// Tolerant decoding — an unrecognised runtime becomes `.other` instead of failing its
-    /// container. Recordings carry this enum inside every frame's snapshot, so a value written by a
-    /// newer build must not make the whole file unreadable.
-    public init(from decoder: Decoder) throws {
-        let raw = try decoder.singleValueContainer().decode(String.self)
-        self = AIRuntimeKind(rawValue: raw) ?? .other
-    }
+public extension AIRuntimeKind {
+    /// DS4's executables (antirez/ds4 Makefile targets). Only `ds4-server` opens a port.
+    internal static let ds4Binaries: Set<String> = ["ds4", "ds4-server", "ds4-agent", "ds4-bench", "ds4-eval"]
 
     /// Classifies a process. Bundle/path identity wins over basename (basenames collide —
     /// e.g. Ollama's `llama-server` runner child). `args` is optional (populated only for
     /// AI-candidate basenames). Returns nil for non-AI processes and empty/denied paths.
-    /// DS4's executables (antirez/ds4 Makefile targets). Only `ds4-server` opens a port.
-    static let ds4Binaries: Set<String> = ["ds4", "ds4-server", "ds4-agent", "ds4-bench", "ds4-eval"]
-
-    public static func match(path: String, name: String, args: String?) -> AIRuntimeKind? {
+    static func match(path: String, name: String, args: String?) -> AIRuntimeKind? {
         let p = path
         let a = args ?? ""
 
@@ -182,7 +123,7 @@ public enum AIRuntimeKind: String, Sendable, CaseIterable, Codable {
     /// "DS4 is running, ask :8000" would, with only the CLI up, knock on whichever other server owns
     /// 8000 and report ITS model as DS4's. That is #53 again. So the default applies only to a
     /// process SEEN to be the server; anything else gets its explicit `--port` or nothing.
-    public static func servingPort(kind: AIRuntimeKind, path: String, args: String?) -> Int? {
+    static func servingPort(kind: AIRuntimeKind, path: String, args: String?) -> Int? {
         let explicit = embeddedPort(args: args)
         switch kind {
         case .ds4:
@@ -198,7 +139,7 @@ public enum AIRuntimeKind: String, Sendable, CaseIterable, Codable {
     /// `mtplx serve` / `mtplx start`, however launched: the console script (`…/bin/mtplx serve`)
     /// or the module (`python -m mtplx serve`). The subcommand must directly follow the `mtplx`
     /// token, so a `serve` elsewhere in an unrelated argv does not count.
-    static func isMTPLXServer(args: String?) -> Bool {
+    internal static func isMTPLXServer(args: String?) -> Bool {
         guard let args else { return false }
         let t = args.split(separator: " ").map(String.init)
         for i in t.indices.dropLast() where t[i] == "mtplx" || t[i].hasSuffix("/bin/mtplx") {
@@ -209,7 +150,7 @@ public enum AIRuntimeKind: String, Sendable, CaseIterable, Codable {
 
     /// Parses an embedded HTTP port from argv (e.g. the Ollama runner's `--port N` /
     /// `--port=N`). Returns nil when absent.
-    public static func embeddedPort(args: String?) -> Int? {
+    static func embeddedPort(args: String?) -> Int? {
         guard let args else { return nil }
         let tokens = args.split(separator: " ").map(String.init)
         for (i, t) in tokens.enumerated() {

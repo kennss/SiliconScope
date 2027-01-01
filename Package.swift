@@ -87,7 +87,7 @@ let package = Package(
         // links SiliconScopeCore, which references IOReport symbols resolved at runtime.
         .testTarget(
             name: "SiliconScopeCoreTests",
-            dependencies: ["SiliconScopeCore"],
+            dependencies: ["SiliconScopeCore", "SiliconScopeUI"],
             linkerSettings: [
                 .unsafeFlags(["-Xlinker", "-undefined", "-Xlinker", "dynamic_lookup"]),
                 .linkedFramework("CoreFoundation"),

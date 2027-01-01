@@ -3,76 +3,99 @@
 //  Created:   2027-01-01
 //  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
-//  Overview:  The few readings that answer "is it busy, is it hot" for one machine, for a viewer with room
-//             for one line per machine.
-//  Notes:     The choice depends on the machine: a box with an NVIDIA card is its card, a Mac is its CPU,
-//             GPU and memory, anything else its CPU and its fullest disk. A reading the machine did not send
-//             is left out, never shown as zero. The decode rate comes first while it is fresh: on a box that
-//             serves models it is the answer, and GPU % is a poor one. A stale rate is dropped, as a line
-//             has no room for its age.
+//  Overview:  The few readings that answer "is it busy, is it hot" for one machine, for a viewer that shows every
+//             machine at once: two gauges, a temperature, and the decode rate while it is fresh.
+//  Notes:     The choice depends on the machine: a box with an NVIDIA card is its card, a Mac is its CPU and GPU,
+//             anything else its CPU and its fullest disk. The same two every time, never the busier of several:
+//             at similar loads that would change what the number means from one answer to the next. With several
+//             cards, each gauge is the card closest to its limit.
+//             A reading the machine did not send is left out, never shown as zero.
 //
 import Foundation
 
 public struct FleetSummary: Sendable, Equatable {
-    public enum Kind: Sendable { case tokens, gpu, cpu, temperature, vram, ram, disk }
+    public struct Gauge: Sendable, Equatable, Identifiable {
+        public enum Kind: Sendable { case cpu, gpu, vram, ram, disk }
 
-    public struct Item: Sendable, Equatable, Identifiable {
         public let kind: Kind
-        public let value: String
-        /// The reading itself, for a temperature, so it can be coloured.
-        public let celsius: Double?
+        public let percent: Double   // 0...100
         public var id: Kind { kind }
 
-        init(_ kind: Kind, _ value: String, celsius: Double? = nil) {
-            self.kind = kind; self.value = value; self.celsius = celsius
-        }
-    }
-
-    public let items: [Item]
-
-    /// Seconds for which a finished decode's rate still describes the present.
-    static let freshRate: TimeInterval = 120
-
-    public init(_ m: MachineMetrics) {
-        var items: [Item] = []
-        if let r = m.llm?.rate, r.age < Self.freshRate {
-            items.append(Item(.tokens, String(format: "%.0f tok/s", r.tokensPerSec)))
-        }
-        // Every card's load in order, but one temperature (the hottest) and one VRAM total.
-        let load = m.gpus.map { Self.percent($0.utilizationPercent) }.joined(separator: " / ")
-        if m.kind == "mac" {
-            items.append(Item(.cpu, Self.percent(m.cpu.usagePercent)))
-            if !m.gpus.isEmpty { items.append(Item(.gpu, load)) }
-            // The hottest CPU reading, as the throttle detector takes it (MetricsEngine.dieCelsius).
-            items += Self.temperature([m.thermal?.cpuMaxCelsius, m.thermal?.cpuCelsius])
-            items += Self.share(.ram, used: m.memory.usedBytes, total: m.memory.totalBytes)
-        } else if !m.gpus.isEmpty {
-            items.append(Item(.gpu, load))
-            items += Self.temperature(m.gpus.map(\.temperatureC))
-            items += Self.share(.vram, used: m.gpus.map(\.vramUsedBytes).reduce(0, +),
-                                total: m.gpus.map(\.vramTotalBytes).reduce(0, +))
-        } else {
-            items.append(Item(.cpu, Self.percent(m.cpu.usagePercent)))
-            if let fullest = m.disks?.map(\.usedFraction).max() {
-                items.append(Item(.disk, Self.percent(fullest * 100)))
-            } else {
-                items += Self.share(.ram, used: m.memory.usedBytes, total: m.memory.totalBytes)
+        public var label: String {
+            switch kind {
+            case .cpu:  return "CPU"
+            case .gpu:  return "GPU"
+            case .vram: return "VRAM"
+            case .ram:  return "RAM"
+            case .disk: return "DISK"
             }
         }
-        self.items = items
     }
 
-    private static func percent(_ v: Double) -> String { String(format: "%.0f%%", v) }
+    public let gauges: [Gauge]
+    /// °C: the hotter of its CPU and GPU.
+    public let celsius: Double?
+    /// The last decode rate, while it still describes the present. A stale one is dropped, as there is no
+    /// room for its age.
+    public let tokensPerSec: Double?
 
-    /// The hottest of the readings; 0 is how an agent says it has no such sensor.
-    private static func temperature(_ readings: [Double?]) -> [Item] {
-        guard let hottest = readings.compactMap({ $0 }).max(), hottest > 0 else { return [] }
-        return [Item(.temperature, String(format: "%.0f°C", hottest), celsius: hottest)]
+    /// Seconds for which a finished decode's rate still describes the present.
+    public static let freshRate: TimeInterval = 120
+
+    public init(_ m: MachineMetrics) {
+        let cpu = Gauge(kind: .cpu, percent: m.cpu.usagePercent)
+        let gpu = m.gpus.map(\.utilizationPercent).max().map { Gauge(kind: .gpu, percent: $0) }
+        if m.kind == "mac" {
+            gauges = [cpu] + (gpu.map { [$0] } ?? [Self.ram(m)].compactMap { $0 })
+        } else if let gpu {
+            gauges = [gpu] + (m.gpus.map(\.vramFraction).max().map { [Gauge(kind: .vram, percent: $0 * 100)] } ?? [])
+        } else if let fullest = m.disks?.map(\.usedFraction).max() {
+            gauges = [cpu, Gauge(kind: .disk, percent: fullest * 100)]
+        } else {
+            gauges = [cpu] + [Self.ram(m)].compactMap { $0 }
+        }
+        celsius = [m.celsius(.cpu), m.celsius(.gpu)].compactMap { $0 }.max()
+        tokensPerSec = m.freshTokensPerSec
     }
 
-    private static func share(_ kind: Kind, used: Int64, total: Int64) -> [Item] {
-        guard total > 0 else { return [] }
-        let gb = 1_073_741_824.0
-        return [Item(kind, String(format: "%.0f/%.0f GB", Double(used) / gb, Double(total) / gb))]
+    private static func ram(_ m: MachineMetrics) -> Gauge? {
+        m.memory.totalBytes > 0
+            ? Gauge(kind: .ram, percent: Double(m.memory.usedBytes) / Double(m.memory.totalBytes) * 100) : nil
+    }
+}
+
+public extension MachineMetrics {
+    /// The decode rate that still describes the present: the last one seen finishing, else what a Mac's
+    /// runtime says of itself.
+    var freshTokensPerSec: Double? {
+        if let rate = llm?.rate { return rate.age < FleetSummary.freshRate ? rate.tokensPerSec : nil }
+        return aiRuntime?.api?.tokensPerSec.flatMap { $0 > 0 ? $0 : nil }
+    }
+
+    /// The hottest reading of the processor, the cards or the memory modules in °C; nil where there is no
+    /// such sensor, which an nvidia-smi without one says with 0.
+    func celsius(_ part: SensorCategory) -> Double? {
+        let sensors = thermal?.sensors.filter { $0.category == part.rawValue }.flatMap { $0.sensors.map(\.celsius) } ?? []
+        let readings: [Double]
+        switch part {
+        // The agent's own pick first: which of a Mac's sensors are on the die is for it to say.
+        case .cpu: readings = [thermal?.cpuMaxCelsius, thermal?.cpuCelsius].compactMap { $0 }
+        case .gpu: readings = sensors.isEmpty ? gpus.map(\.temperatureC) + [thermal?.gpuCelsius].compactMap { $0 } : sensors
+        default:   readings = sensors
+        }
+        return (readings.isEmpty ? sensors : readings).max().flatMap { $0 > 0 ? $0 : nil }
+    }
+}
+
+public extension Array where Element == FleetSample {
+    /// A gauge's trace, 0…1, or nil for a reading the history does not keep: a disk fills over days.
+    func trace(_ gauge: FleetSummary.Gauge.Kind) -> [Double]? {
+        switch gauge {
+        case .cpu:  return map { $0.cpu / 100 }
+        case .ram:  return map(\.memFrac)
+        case .gpu:  return map { ($0.gpus.values.map(\.util).max()).map { $0 / 100 } ?? .nan }
+        case .vram: return map { $0.gpus.values.map(\.vramFrac).max() ?? .nan }
+        case .disk: return nil
+        }
     }
 }

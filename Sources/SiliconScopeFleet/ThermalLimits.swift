@@ -4,7 +4,7 @@
 //  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  The temperatures at which a die is worth a second look. One definition for the throttle
-//             detectors (SiliconScopeCore, as `MetricsEngine.Thermal`) and the temperature colours of both
+//             detectors (ThrottleVerdict) and the temperature colours of both
 //             apps: two copies of a number like this drift, and then the app disagrees with itself about
 //             what "hot" means.
 //  Notes:     Not a linear share of anything: an Apple-Silicon die idles in the 40s and works comfortably

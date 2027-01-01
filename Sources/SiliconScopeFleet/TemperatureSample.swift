@@ -1,7 +1,7 @@
 //
 //  File:      TemperatureSample.swift
 //  Created:   2026-06-08
-//  Updated:   2026-09-14
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Temperature readings grouped into user-friendly categories (CPU, GPU,
 //             Memory, Battery, Other) with CPU and Battery surfaced as representatives.

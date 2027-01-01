@@ -105,46 +105,8 @@ struct LinuxServerView: View {
     /// The NVIDIA card beyond utilisation and VRAM. Each row appears only when the card reports it.
     private func gpuDetailCard(_ g: FleetGPU, several: Bool) -> some View {
         card(several ? "GPU \(g.index) DETAIL" : "GPU DETAIL") {
-            if let mem = g.memUtilPercent {
-                KV(key: "Memory bandwidth", value: String(format: "%.0f%% busy", mem))
-            }
-            if let sm = g.smClockMHz {
-                KV(key: "Core clock", value: clockText(sm, g.smClockMaxMHz) + (g.pstate.map { " · \($0)" } ?? ""))
-            } else if let p = g.pstate {
-                KV(key: "P-state", value: p)
-            }
-            if let mc = g.memClockMHz {
-                KV(key: "Memory clock", value: clockText(mc, g.memClockMaxMHz))
-            }
-            if let fan = g.fanPercent {
-                KV(key: "Fan", value: String(format: "%.0f%%", fan))
-            }
-            if g.encoderPercent != nil || g.decoderPercent != nil {
-                KV(key: "NVENC / NVDEC",
-                   value: "\(pct(g.encoderPercent)) / \(pct(g.decoderPercent))")
-            }
-            if let reasons = g.throttleReasons {
-                KV(key: "Clocks held by",
-                   value: reasons.isEmpty ? "nothing" : reasons.joined(separator: ", "),
-                   valueColor: throttleColor(reasons))
-            }
+            ForEach(FleetReadout.gpuDetail(g)) { KV(key: $0.key, value: $0.value, valueColor: $0.level.color) }
         }
-    }
-
-    private func clockText(_ now: Double, _ max: Double?) -> String {
-        max.map { String(format: "%.0f / %.0f MHz", now, $0) } ?? String(format: "%.0f MHz", now)
-    }
-
-    private func pct(_ v: Double?) -> String { v.map { String(format: "%.0f%%", $0) } ?? "—" }
-
-    /// A power cap under load is the card working at its configured limit — stated, not flagged.
-    /// Heat is worth attention; a hardware slowdown or power brake means something is wrong.
-    private func throttleColor(_ reasons: [String]) -> Color {
-        if reasons.contains(where: { $0.hasPrefix("hardware") || $0.hasPrefix("power brake") }) {
-            return Palette.State.critical.color
-        }
-        if reasons.contains(where: { $0.hasPrefix("thermal") }) { return Palette.State.warn.color }
-        return Theme.text
     }
 
     /// Name and identity in one header — the machine's shape (cores, RAM, GPU, VRAM) is a fact about
@@ -158,7 +120,7 @@ struct LinuxServerView: View {
                 // the core count and RAM in exactly the part that was elided.
                 Text("\(m.os) · agent \(m.agentVersion)").font(Theme.font(.caption)).foregroundStyle(.secondary)
                     .lineLimit(1)
-                Text(hardwareLine(m)).font(Theme.font(.caption)).foregroundStyle(.secondary)
+                Text(FleetReadout.hardware(m)).font(Theme.font(.caption)).foregroundStyle(.secondary)
                     .lineLimit(1)
             }
             Spacer()
@@ -167,13 +129,6 @@ struct LinuxServerView: View {
                     .font(Theme.font(.caption)).foregroundStyle(.tertiary)
             }
         }
-    }
-
-    private func hardwareLine(_ m: MachineMetrics) -> String {
-        var parts = ["\(m.cpu.cores) cores", "\(gbInt(m.memory.totalBytes)) RAM"]
-        // A machine without a GPU (Pi, CPU-only server, VM) says nothing about one.
-        if let gpus = FleetGPU.inventoryLabel(m.gpus, memory: gbInt) { parts.append(gpus) }
-        return parts.joined(separator: " · ")
     }
 
     /// One chip per card on a box with several: what each is doing at a glance, and the way to pick
@@ -193,7 +148,7 @@ struct LinuxServerView: View {
                                 .foregroundStyle(.secondary)
                         }
                         Bar(label: "GPU", value: g.utilizationPercent / 100,
-                            detail: "\(Int(g.utilizationPercent))%", encoding: .identity(MetricPalette.gpuC))
+                            detail: FleetReadout.percent(g.utilizationPercent), encoding: .identity(MetricPalette.gpuC))
                         Bar(label: "VRAM", value: g.vramFraction,
                             detail: "\(gb(g.vramUsedBytes)) / \(gb(g.vramTotalBytes))",
                             encoding: .identity(MetricPalette.gpuMemC))
@@ -214,19 +169,17 @@ struct LinuxServerView: View {
 
     private func gpuCaption(_ g: FleetGPU?) -> Text {
         guard let g else { return Text("no GPU").foregroundStyle(.secondary) }
-        let draw = FleetReadout.watts(g.powerDrawW)
-        let power = g.powerLimitW > 0 ? "\(draw) / \(FleetReadout.watts(g.powerLimitW)) W" : "\(draw) W"
         return tag("GPU", MetricPalette.gpuC)
-            + dim(" \(Int(g.utilizationPercent))% · \(power) · \(Int(g.temperatureC))°C\n")
+            + dim(" \(FleetReadout.percent(g.utilizationPercent)) · \(FleetReadout.gpuPower(g)) · \(Int(g.temperatureC))°C\n")
             + tag("VRAM", MetricPalette.gpuMemC)
             + dim(" \(gb(g.vramUsedBytes)) / \(gb(g.vramTotalBytes))")
     }
 
     private func cpuCaption(_ m: MachineMetrics) -> Text {
         tag("CPU", MetricPalette.cpuC)
-            + dim(" \(Int(m.cpu.usagePercent))% · load \(dec2(m.cpu.loadAvg1))\n")
+            + dim(" \(FleetReadout.cpu(m))\n")
             + tag("RAM", MetricPalette.ramC)
-            + dim(" \(gb(m.memory.usedBytes)) / \(gb(m.memory.totalBytes))")
+            + dim(" \(FleetReadout.ram(m))")
     }
 
     private func tag(_ s: String, _ c: Color) -> Text {
@@ -297,8 +250,7 @@ struct LinuxServerView: View {
                                 Text(gb(p.vramBytes)).font(.system(.caption2, design: .monospaced))
                                     .foregroundStyle(.secondary)
                             }
-                            Text(["pid \(p.pid)", p.kindLabel, p.user, p.script, p.container].compactMap { $0 }
-                                    .joined(separator: " · "))
+                            Text(FleetReadout.processDetail(p))
                                 .font(Theme.font(.caption)).foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
@@ -337,7 +289,7 @@ struct LinuxServerView: View {
             Text("ComfyUI").font(Theme.font(.caption)).foregroundStyle(.secondary)
             if let v = c.version { Text(v).font(Theme.font(.caption)).foregroundStyle(.tertiary) }
             Spacer()
-            Text(c.running + c.pending == 0 ? "idle" : "\(c.running) running · \(c.pending) queued")
+            Text(FleetReadout.comfyUIQueue(c))
                 .font(.system(.caption, design: .monospaced))
         }
     }
@@ -384,7 +336,7 @@ struct LinuxServerView: View {
                     .font(Theme.font(.emphasis, .strong))
                 Text("tok/s").font(Theme.font(.caption)).foregroundStyle(.secondary)
                 Spacer()
-                Text(Self.ageLabel(r.age)).font(Theme.font(.caption)).foregroundStyle(.secondary)
+                Text(FleetReadout.age(r.age)).font(Theme.font(.caption)).foregroundStyle(.secondary)
             }
             HStack(spacing: Space.row) {
                 Text(r.sourceLabel).font(Theme.font(.caption)).foregroundStyle(.secondary)
@@ -398,17 +350,6 @@ struct LinuxServerView: View {
                         .font(Theme.font(.caption)).foregroundStyle(.secondary)
                 }
             }
-        }
-    }
-
-    /// "just now" / "3 min ago" / "2 h ago" — coarse on purpose. The point is whether the number
-    /// still describes what the machine is doing, not the exact second it was taken.
-    static func ageLabel(_ age: TimeInterval) -> String {
-        switch age {
-        case ..<45:     return "just now"
-        case ..<3600:   return "\(Int(age / 60)) min ago"
-        case ..<86_400: return "\(Int(age / 3600)) h ago"
-        default:        return "\(Int(age / 86_400)) d ago"
         }
     }
 
@@ -457,7 +398,5 @@ struct LinuxServerView: View {
         }
     }
 
-    private func dec2(_ v: Double) -> String { String(format: "%.2f", v) }
-    private func gb(_ bytes: Int64) -> String { String(format: "%.1f GB", Double(bytes) / 1_073_741_824) }
-    private func gbInt(_ bytes: Int64) -> String { "\(Int((Double(bytes) / 1_073_741_824).rounded())) GB" }
+    private func gb(_ bytes: Int64) -> String { FleetReadout.gigabytes(bytes) }
 }

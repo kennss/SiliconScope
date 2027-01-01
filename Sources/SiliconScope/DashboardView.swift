@@ -1,7 +1,7 @@
 //
 //  File:      DashboardView.swift
 //  Created:   2026-06-08
-//  Updated:   2026-12-22
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Full-window dashboard. Header (chip, cores, SoC power, battery), then
 //             CPU + GPU side by side, combined Memory|Bandwidth and Network|Disk cards
@@ -245,7 +245,7 @@ struct DashboardView: View {
                                 if cards.isShown(.cpu) {
                                     CPUCard(cpu: snapshot.cpu, topology: s.topology,
                                             eHistory: s.history.eCPU, pHistory: s.history.pCPU,
-                                            throttling: s.cpuThrottling, clockDrop: s.cpuClockDropFraction)
+                                            throttling: s.cpuThrottling)
                                         .hideable(.cpu)
                                 }
                                 if cards.isShown(.memoryBandwidth) {
@@ -326,7 +326,7 @@ struct DashboardView: View {
                             if cards.isShown(.cpu) {
                                 CPUCard(cpu: snapshot.cpu, topology: s.topology,
                                         eHistory: s.history.eCPU, pHistory: s.history.pCPU,
-                                        throttling: s.cpuThrottling, clockDrop: s.cpuClockDropFraction)
+                                        throttling: s.cpuThrottling)
                                     .hideable(.cpu)
                             }
                             if cards.isShown(.accelerators) {
@@ -475,17 +475,6 @@ private struct HeaderView: View {
     let power: PowerSample
     let battery: BatteryInfo
 
-    /// SF Symbols' battery levels, nearest quarter; the bolt variant while charging.
-    private var batterySymbol: String {
-        if battery.isCharging { return "battery.100percent.bolt" }
-        switch battery.percent {
-        case 88...:   return "battery.100percent"
-        case 63..<88: return "battery.75percent"
-        case 38..<63: return "battery.50percent"
-        case 13..<38: return "battery.25percent"
-        default:      return "battery.0percent"
-        }
-    }
     // Menu-bar pin: derived from the item store, not a stored Bool (#27, §4.4).
     @ObservedObject private var menuBarItems = MenuBarItemsModel.shared
 
@@ -514,12 +503,7 @@ private struct HeaderView: View {
                 HStack(spacing: Space.tight) {
                     // The percentage needs its own sign: the square after it is the menu-bar pin,
                     // so without a battery glyph nothing on screen said what "80%" measured.
-                    Image(systemName: batterySymbol)
-                        .font(.system(size: Icon.large))
-                        .foregroundStyle(battery.isCharging ? Theme.heat(0.2) : Theme.dim)
-                    Text(verbatim: "\(Int(battery.percent.rounded()))%")
-                        .font(Theme.font(.emphasis))
-                        .foregroundStyle(battery.percent < 20 ? Theme.heat(1) : Theme.text)
+                    BatteryLabel(percent: battery.percent, isCharging: battery.isCharging)
                     MenuBarPin(isOn: menuBarItems.pin(.battery))
                 }
                 .help(battery.isCharging ? "Battery charge — charging" : "Battery charge")
@@ -912,7 +896,7 @@ private struct AIRuntimeCard: View {
                 Image(systemName: "cube.fill").font(.system(size: Icon.small)).foregroundStyle(Theme.accent)
                 Text(m.name).font(Theme.font(.body, .strong))
                     .foregroundStyle(Theme.text).lineLimit(1).truncationMode(.middle)
-                Text(modelDetail(m)).font(Theme.font(.detail)).foregroundStyle(Theme.dim)
+                Text(m.detail.isEmpty ? "" : "· " + m.detail).font(Theme.font(.detail)).foregroundStyle(Theme.dim)
                 if let tps = api.tokensPerSec {
                     Text(String(format: "· %.0f tok/s", tps))
                         .font(Theme.font(.detail, .strong))
@@ -920,24 +904,10 @@ private struct AIRuntimeCard: View {
                 }
                 Spacer(minLength: 0)
             }
-        } else if runtime.isActive, runtime.primaryKind?.servesAPI == false {
-            // An on-device app (Core ML in-process, no port). There is no server to start and no
-            // tok/s to poll, so say what it IS rather than offering an action that cannot exist.
-            runtimeNote("on-device app — runs Core ML in-process, no local server")
         } else if runtime.isActive {
-            // Only annotate API status when a runtime was actually detected — with none,
-            // the header already says "No local AI runtime detected" (avoid redundancy).
-            switch api.status {
-            case .ok:
-                runtimeNote(likelyEngine.hasPrefix("GPU active")
-                    ? "runtime idle — GPU load is from another app (in-app / unmanaged)"
-                    : "runtime running — no model loaded")
-            case .runningNoServer:  runtimeNote("runtime running — start its local server for model + tok/s")
-            case .apiNotApplicable: runtimeNote("CLI runtime — no local API")
-            case .unreachable:      runtimeNote("runtime API unreachable")
-            case .disabled:         runtimeNote(isRemote ? "loaded model not reported by this machine"
-                                                         : "Enable “Connect to local AI runtimes” in Settings for model + tok/s")
-            }
+            // Only with a runtime: with none, the header already says "No local AI runtime detected".
+            runtimeNote(api.note(for: runtime.primaryKind, gpuBusyElsewhere: likelyEngine.hasPrefix("GPU active"),
+                                 isRemote: isRemote))
         }
     }
 
@@ -947,15 +917,6 @@ private struct AIRuntimeCard: View {
             Text(text).font(Theme.font(.detail)).foregroundStyle(Theme.dim).lineLimit(1)
             Spacer(minLength: 0)
         }
-    }
-
-    private func modelDetail(_ m: RuntimeModelInfo) -> String {
-        var parts: [String] = []
-        if let p = m.parameterSize { parts.append(p) }
-        if let q = m.quantization { parts.append(q) }
-        if m.sizeBytes > 0 { parts.append(String(format: "%.1f GB", m.sizeGB)) }
-        if let ctx = m.contextLength, ctx > 0 { parts.append("\(ctx / 1024)k ctx") }
-        return parts.isEmpty ? "" : "· " + parts.joined(separator: " · ")
     }
 
     private var budgetLine: some View {
@@ -992,7 +953,6 @@ private struct CPUCard: View {
     let eHistory: [Double]
     let pHistory: [Double]
     let throttling: Bool             // cpuThrottling: P-cluster held below its DVFS ceiling under thermal pressure
-    let clockDrop: Double            // cpuClockDropFraction: how far the P-clock sits below the chip's top step
     // Menu-bar pin: derived from the item store, not a stored Bool (#27, §4.4).
     @ObservedObject private var menuBarItems = MenuBarItemsModel.shared
 
@@ -1012,8 +972,7 @@ private struct CPUCard: View {
             // chip's top DVFS step) that appears only while throttled.
             if throttling {
                 Bar(label: "P ceiling", value: pMaxMHz > 0 ? cpu.pFreqMHz / pMaxMHz : 0,
-                    detail: String(format: "%.0f / %.0f MHz · −%.0f%% (thermal)",
-                                   cpu.pFreqMHz, pMaxMHz, clockDrop * 100),
+                    detail: ThrottleVerdict.ceilingText(clockMHz: cpu.pFreqMHz, clockMaxMHz: pMaxMHz),
                     encoding: .identity(Theme.dim))
             }
         } graph: {
@@ -1109,26 +1068,9 @@ private struct MemoryBandwidthCard: View {
     private let compressedColor = Palette.Memory.compressed.color
     private let freeColor = Palette.Memory.free
 
-    private var pressureColor: Color {
-        switch memory.pressure {
-        case .normal:   return Palette.State.calm.color
-        case .warning:  return Palette.State.warn.color
-        case .critical: return Palette.State.critical.color
-        }
-    }
-
-    // #18: nil when nominal → normal border; amber (elevated) / red (critical) tints the card border
-    // so the user sees which metric is under pressure without relying on the (dismissable) banner.
-    private var alertColor: Color? {
-        switch memory.pressure {
-        case .normal:   return nil
-        case .warning:  return Palette.State.warn.color
-        case .critical: return Palette.State.critical.color
-        }
-    }
-
     var body: some View {
-        Card(title: "Memory & Bandwidth", alert: alertColor) {
+        // The kernel's own pressure level outlines the card; no outline while it is normal (#18).
+        Card(title: "Memory & Bandwidth", alert: memory.pressure.alert) {
             HStack(alignment: .top, spacing: Space.card) {
                 memorySection.frame(maxWidth: .infinity, alignment: .leading)
                 Divider().overlay(Theme.border)
@@ -1165,12 +1107,12 @@ private struct MemoryBandwidthCard: View {
                 Text("Pressure").font(Theme.font(.body)).foregroundStyle(Theme.dim)
                 Spacer()
                 Text(String(format: "%.0f%%", memory.pressurePercent))
-                    .font(Theme.font(.body, .strong)).foregroundStyle(pressureColor)
+                    .font(Theme.font(.body, .strong)).foregroundStyle(memory.pressure.color)
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.white.opacity(0.06))
-                    Capsule().fill(pressureColor)
+                    Capsule().fill(memory.pressure.color)
                         .frame(width: max(2, geo.size.width * min(1, memory.pressurePercent / 100)))
                 }
             }.frame(height: Layout.Meter.strip)
@@ -1298,9 +1240,7 @@ private struct SubLabel: View {
     init(_ text: String, menuBarPin: Binding<Bool>? = nil) { self.text = text; self.menuBarPin = menuBarPin }
     var body: some View {
         HStack(spacing: Space.row) {
-            Text(text.uppercased())
-                .font(Theme.labelFont(.sectionMinor))
-                .tracking(1.2).foregroundStyle(Theme.faint)
+            SectionLabel(text)
             if let pin = menuBarPin { MenuBarPin(isOn: pin) }
             Spacer(minLength: 0)
         }
@@ -1324,15 +1264,6 @@ private struct SensorsCard: View {
     // Menu-bar pin: derived from the item store, not a stored Bool (#27, §4.4).
     @ObservedObject private var menuBarItems = MenuBarItemsModel.shared
 
-    private var pressureColor: Color {
-        switch thermal.pressure {
-        case .nominal: return Theme.heat(0.2)
-        case .fair: return Theme.heat(0.65)
-        case .serious, .critical: return Theme.heat(1.0)
-        default: return Theme.dim
-        }
-    }
-
     var body: some View {
         Card(title: "Sensors", menuBarPin: menuBarItems.pin(.sensors)) {
             VStack(alignment: .leading, spacing: Space.tight) {
@@ -1341,16 +1272,13 @@ private struct SensorsCard: View {
                         // "Thermal", not "Pressure": the Memory card's Pressure is a different reading.
                         Text("Thermal").font(Theme.font(.body)).foregroundStyle(Theme.dim)
                         Text(thermal.pressure.rawValue)
-                            .font(Theme.font(.body, .strong)).foregroundStyle(pressureColor)
+                            .font(Theme.font(.body, .strong)).foregroundStyle(thermal.pressure.color)
                     }
                     HStack(spacing: Space.row) {
                         Text("Fans").font(Theme.font(.body)).foregroundStyle(Theme.dim)
                         // Two fan speeds plus a unit is the longest string in this header, and it
                         // wrapped at 130 % zoom. Row text shrinks; it never wraps.
-                        // "fanless" is a claim; with no fan reading at all the honest answer is a dash (#69).
-                        Text(thermal.hasFans
-                            ? thermal.fanRPMs.map { String(format: "%.0f", $0) }.joined(separator: " / ") + " rpm"
-                            : (thermal.fansUnknown ? "—" : "fanless"))
+                        Text(thermal.fansText)
                             .font(Theme.font(.body, .strong)).foregroundStyle(Theme.text)
                             .lineLimit(1).minimumScaleFactor(0.75)
                     }
@@ -1698,7 +1626,7 @@ private struct RemoteGenerationStrip: View {
                 Text(String(format: "first token %.2fs", ttft))
                     .font(Theme.font(.caption)).foregroundStyle(Theme.faint)
             }
-            Text(LinuxServerView.ageLabel(rate.age))
+            Text(FleetReadout.age(rate.age))
                 .font(Theme.font(.caption)).foregroundStyle(Theme.faint)
         }
         .padding(.horizontal, Space.card)

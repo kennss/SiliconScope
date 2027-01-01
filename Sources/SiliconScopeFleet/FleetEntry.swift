@@ -8,7 +8,7 @@
 //             refusing. The Mac app and the iPhone app both read it, so they can't disagree. Also the
 //             rolling-history sample the charts are drawn from.
 //  Notes:     `metrics` is non-nil only while the readings may be shown as current. A machine that
-//             stops answering keeps them for `FleetEntry.grace` seconds (one dropped poll is not an
+//             stops answering keeps them for `FleetEntry.grace(interval:)` seconds (one dropped poll is not an
 //             outage) and then loses them: an instrument may not keep showing a value it can no longer
 //             read. Status changes happen only in `received`, `failed`, `forgotten` and `resumed`, and
 //             each takes the time as an argument, so the rules are testable without waiting.
@@ -19,7 +19,7 @@ import Foundation
 public enum FleetStatus: Sendable, Equatable {
     /// Waiting for an answer: never asked yet, or asked again after polling was paused.
     case connecting
-    /// Answering. The readings are at most `FleetEntry.grace` old.
+    /// Answering. The readings are at most `FleetEntry.grace(interval:)` old.
     case live
     /// Not answering.
     case noResponse
@@ -31,9 +31,10 @@ public enum FleetStatus: Sendable, Equatable {
 }
 
 public struct FleetEntry: Identifiable, Sendable {
-    /// How long after its last answer a machine's readings still count as current. Longer than a
-    /// failed poll takes to time out (6 s), so one lost request does not blank a working machine.
-    public static let grace: TimeInterval = 15
+    /// How long after its last answer a machine's readings still count as current, when it is asked
+    /// every `interval` seconds: until the next poll has had time to time out (6 s) and then some, so one
+    /// lost request does not blank a working machine.
+    public static func grace(interval: TimeInterval) -> TimeInterval { interval + 12 }
 
     public internal(set) var source: any FleetSource
     public var id: String { source.id }
@@ -73,7 +74,7 @@ public struct FleetEntry: Identifiable, Sendable {
         error = nil
     }
 
-    mutating func failed(_ failure: any Error, at now: Date) {
+    mutating func failed(_ failure: any Error, at now: Date, interval: TimeInterval = 3) {
         switch failure {
         case FleetFetchError.unauthorized:
             forgotten()
@@ -83,7 +84,7 @@ public struct FleetEntry: Identifiable, Sendable {
             error = String(describing: failure)
         default:
             error = String(describing: failure)
-            if metrics != nil, let lastSeen, now.timeIntervalSince(lastSeen) <= Self.grace { return }
+            if metrics != nil, let lastSeen, now.timeIntervalSince(lastSeen) <= Self.grace(interval: interval) { return }
             metrics = nil
             status = .noResponse
         }
@@ -98,8 +99,8 @@ public struct FleetEntry: Identifiable, Sendable {
 
     /// Polling starts again after a pause. Readings from before it are not current any more; they
     /// stay on screen (so a reopened window doesn't flash empty) but no longer count as live.
-    mutating func resumed(at now: Date) {
-        guard status == .live, let lastSeen, now.timeIntervalSince(lastSeen) > Self.grace else { return }
+    mutating func resumed(at now: Date, interval: TimeInterval = 3) {
+        guard status == .live, let lastSeen, now.timeIntervalSince(lastSeen) > Self.grace(interval: interval) else { return }
         status = .connecting
     }
 
@@ -140,13 +141,40 @@ public struct FleetSample: Identifiable, Sendable {
     public let gpus: [String: FleetGPUPoint]   // FleetGPU.historyKey → that card's reading; [] in a gap
     public let aneFrac: Double  // 0..1 (ANE watts / peak; Apple only, 0 on Linux)
     public let bwFrac: Double   // 0..1 (memory bandwidth / peak; Apple only, 0 on Linux)
+    public let mac: FleetMacPoint?   // what only a Mac reports; nil on Linux and in a gap
+    public let sensorMax: [SensorCategory: Double]   // °C, the hottest sensor of each group
 
     /// A sample that draws as a break in every trace (the charts skip non-finite values).
     static func gap(id: Int, at t: Date) -> FleetSample {
-        FleetSample(id: id, t: t, cpu: .nan, memFrac: .nan, gpus: [:], aneFrac: .nan, bwFrac: .nan)
+        FleetSample(id: id, t: t, cpu: .nan, memFrac: .nan, gpus: [:], aneFrac: .nan, bwFrac: .nan, mac: nil, sensorMax: [:])
     }
 
     var isGap: Bool { !cpu.isFinite }
+}
+
+/// A Mac's readings that no other machine has, in a history sample. NaN = not reported.
+public struct FleetMacPoint: Sendable {
+    public let eUsage: Double       // 0..1, per core level
+    public let pUsage: Double
+    public let mediaFrac: Double    // 0..1 (Media Engine traffic / its observed peak)
+    public let downBytesPerSec: Double
+    public let upBytesPerSec: Double
+    public let readBytesPerSec: Double
+    public let writeBytesPerSec: Double
+
+    init(_ m: MachineMetrics) {
+        eUsage = (m.cpu.eUsagePercent ?? .nan) / 100
+        pUsage = (m.cpu.pUsagePercent ?? .nan) / 100
+        if let apple = m.apple, apple.bandwidth.sample.hasRequestorSplit {
+            mediaFrac = apple.bandwidth.mediaGBs.scaledToCeiling(max(apple.mediaPeakGBs, 0.5))
+        } else {
+            mediaFrac = .nan
+        }
+        downBytesPerSec = m.io?.netDownBytesPerSec ?? .nan
+        upBytesPerSec = m.io?.netUpBytesPerSec ?? .nan
+        readBytesPerSec = m.io?.diskReadBytesPerSec ?? .nan
+        writeBytesPerSec = m.io?.diskWriteBytesPerSec ?? .nan
+    }
 }
 
 /// One GPU's reading in a history sample.
@@ -162,6 +190,12 @@ public extension Array where Element == FleetSample {
 
     /// One GPU's VRAM trace, 0…1, with the same gaps as `gpuUtil`.
     func vramFrac(_ gpu: FleetGPU) -> [Double] { map { $0.gpus[gpu.historyKey]?.vramFrac ?? .nan } }
+
+    /// One of a Mac's own traces, with the same gaps.
+    func mac(_ reading: KeyPath<FleetMacPoint, Double>) -> [Double] { map { $0.mac?[keyPath: reading] ?? .nan } }
+
+    /// A sensor group's hottest reading over time, °C.
+    func sensorMax(_ group: SensorCategory) -> [Double] { map { $0.sensorMax[group] ?? .nan } }
 }
 
 extension FleetSample {
@@ -188,6 +222,7 @@ extension FleetSample {
                                                                          vramFrac: $0.vramFraction)) },
                               uniquingKeysWith: { first, _ in first })
         self.init(id: id, t: t, cpu: m.cpu.usagePercent, memFrac: memFrac, gpus: gpus,
-                  aneFrac: aneFrac, bwFrac: bwFrac)
+                  aneFrac: aneFrac, bwFrac: bwFrac, mac: m.kind == "mac" ? FleetMacPoint(m) : nil,
+                  sensorMax: Dictionary(m.temperatureSample.groups.map { ($0.category, $0.maximum) }, uniquingKeysWith: max))
     }
 }

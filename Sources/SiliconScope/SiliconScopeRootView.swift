@@ -238,10 +238,10 @@ private struct DeviceSidebarRow: View {
             parts.append("GPU " + m.gpus.map { "\(Int($0.utilizationPercent))%" }.joined(separator: " / "))
         } else if let g = m.gpus.first {
             // Watts the machine can't vouch for are left out, not printed as 0 (FleetReadout).
-            parts.append(["GPU \(Int(g.utilizationPercent))%", FleetReadout.gpuWatts(g, apple: m.apple)]
+            parts.append(["GPU \(FleetReadout.percent(g.utilizationPercent))", FleetReadout.gpuWatts(g, apple: m.apple)]
                 .compactMap { $0 }.joined(separator: " · "))
         } else {
-            parts.append("CPU \(Int(m.cpu.usagePercent))%")
+            parts.append("CPU \(FleetReadout.percent(m.cpu.usagePercent))")
         }
         return parts.joined(separator: "  ·  ")
     }

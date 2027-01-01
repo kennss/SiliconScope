@@ -1,7 +1,7 @@
 //
 //  File:      RuntimeAPISample.swift
 //  Created:   2026-06-14
-//  Updated:   2026-09-24
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Result of an OPT-IN poll of a local AI runtime's HTTP API (Ollama,
 //             llama.cpp server, LM Studio, exo). Carries the loaded model(s), the authoritative
@@ -80,4 +80,39 @@ public struct RuntimeAPISample: Sendable, Equatable, Codable {
 
     public var isReachable: Bool { status == .ok }
     public var primaryModel: RuntimeModelInfo? { loadedModels.first }
+}
+
+// MARK: - Words
+
+public extension RuntimeModelInfo {
+    /// "12.2B · Q4_K_M · 7.1 GB · 8k ctx", of which a runtime reports more or less.
+    var detail: String {
+        var parts: [String] = []
+        if let p = parameterSize { parts.append(p) }
+        if let q = quantization { parts.append(q) }
+        if sizeBytes > 0 { parts.append(String(format: "%.1f GB", sizeGB)) }
+        if let ctx = contextLength, ctx > 0 { parts.append("\(ctx / 1024)k ctx") }
+        return parts.joined(separator: " · ")
+    }
+}
+
+public extension RuntimeAPISample {
+    /// Why no model is shown for a runtime that is running.
+    /// - gpuBusyElsewhere: the GPU is working although the runtime has nothing loaded.
+    /// - isRemote: the machine is another one, whose settings this app can't point at.
+    func note(for kind: AIRuntimeKind?, gpuBusyElsewhere: Bool, isRemote: Bool) -> String {
+        // An on-device app (Core ML in-process, no port). There is no server to start and no
+        // tok/s to poll, so say what it IS rather than offering an action that cannot exist.
+        if kind?.servesAPI == false { return "on-device app — runs Core ML in-process, no local server" }
+        switch status {
+        case .ok:
+            return gpuBusyElsewhere ? "runtime idle — GPU load is from another app (in-app / unmanaged)"
+                                    : "runtime running — no model loaded"
+        case .runningNoServer:  return "runtime running — start its local server for model + tok/s"
+        case .apiNotApplicable: return "CLI runtime — no local API"
+        case .unreachable:      return "runtime API unreachable"
+        case .disabled:         return isRemote ? "loaded model not reported by this machine"
+                                                : "Enable “Connect to local AI runtimes” in Settings for model + tok/s"
+        }
+    }
 }
