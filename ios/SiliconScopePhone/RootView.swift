@@ -1,26 +1,19 @@
 //
 //  File:      RootView.swift
 //  Created:   2027-01-01
-//  Updated:   2027-01-01
+//  Updated:   2027-01-02
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  The app's pages side by side: the Fleet screen, then one page per machine. On an iPad with room for it, the
 //             Mac's layout instead (PadView). And the sheets over them.
-//  Notes:     While the screen is kept on, everything moves a few points once a minute: an OLED display keeps a mark
-//             of a picture that never moves.
+//  Notes:     AllDay has what happens while the screen is kept on.
 //
-import Combine
 import SwiftUI
 import SiliconScopeFleet
 import SiliconScopeUI
 
 struct RootView: View {
     @ObservedObject var fleet: FleetModel
-    @State private var step = 0
-    private let everyMinute = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
-
-    /// Around the centre, one place a minute.
-    private static let places: [CGSize] = [(0, 0), (4, 0), (4, 4), (0, 4), (-4, 4), (-4, 0), (-4, -4), (0, -4), (4, -4)]
-        .map { CGSize(width: $0.0, height: $0.1) }
+    @StateObject private var allDay = AllDay()
 
     var body: some View {
         GeometryReader { window in
@@ -29,17 +22,25 @@ struct RootView: View {
                     isWide: window.size.width > window.size.height)
                 .environment(\.hasRoomForDashboard, hasRoom)
         }
-        .offset(Self.places[step])
+        .offset(allDay.shift)
         .background(Theme.bg.ignoresSafeArea())
-        .onReceive(everyMinute) { _ in step = fleet.keepsScreenOn ? (step + 1) % Self.places.count : 0 }
+        .systemBars(hidden: allDay.isOn)
+        .darkened(by: allDay)
         .sheet(item: $fleet.sheet) { sheet in
-            switch sheet {
-            case .add(let link):     AddMachineView(poller: fleet.poller, machine: nil, link: link)
-            case .pair(let entry):   AddMachineView(poller: fleet.poller, machine: entry, link: nil)
-            case .rename(let entry): RenameMachineView(poller: fleet.poller, entry: entry)
-            case .detail(let machine, let kind): TileDetailView(fleet: fleet, machineID: machine, kind: kind)
+            Group {
+                switch sheet {
+                case .add(let link):     AddMachineView(poller: fleet.poller, machine: nil, link: link)
+                case .pair(let entry):   AddMachineView(poller: fleet.poller, machine: entry, link: nil)
+                case .rename(let entry): RenameMachineView(poller: fleet.poller, entry: entry)
+                case .detail(let machine, let kind): TileDetailView(fleet: fleet, machineID: machine, kind: kind)
+                }
             }
+            .systemBars(hidden: allDay.isOn)
         }
+        .onReceive(fleet.$keepsScreenOn) { allDay.isOn = $0 }
+        // Another page or sheet is someone's doing, also without a touch: a link that was opened, VoiceOver.
+        .onReceive(fleet.$page) { _ in allDay.touched() }
+        .onReceive(fleet.$sheet) { _ in allDay.touched() }
     }
 
     /// An iPad's window, unless Split View or Slide Over has made it narrow. A phone on its side can be as wide, but

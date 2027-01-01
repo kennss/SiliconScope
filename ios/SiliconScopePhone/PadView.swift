@@ -1,7 +1,7 @@
 //
 //  File:      PadView.swift
 //  Created:   2027-01-01
-//  Updated:   2027-01-01
+//  Updated:   2027-01-02
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  The iPad's screens: the machines on the left and the chosen one's dashboard on the right, as in the Mac app and
 //             drawn by the same code (SiliconScopeUI: FleetGrid, DashboardView, LinuxServerView, MachineRow).
@@ -90,6 +90,7 @@ struct PadView: View {
                 }
             }
         }
+        .tint(Theme.faint)   // the chosen row: in the accent colour it is the brightest thing on a screen that is on all day
         .navigationTitle("SiliconScope")
         .toolbarTitleDisplayMode(.inline)
         .toolbar {

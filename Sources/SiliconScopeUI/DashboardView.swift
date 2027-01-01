@@ -1,7 +1,7 @@
 //
 //  File:      DashboardView.swift
 //  Created:   2026-06-08
-//  Updated:   2027-01-01
+//  Updated:   2027-01-02
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Full-window dashboard. Header (chip, cores, SoC power, battery), then
 //             CPU + GPU side by side, combined Memory|Bandwidth and Network|Disk cards
@@ -1361,6 +1361,7 @@ private struct ProcessCard: View {
                     } else if let note {
                         Text(note)
                             .font(Theme.font(.caption)).foregroundStyle(Theme.faint)
+                            .fixedSize()   // the field gives way: it would take half the row and break this in two
                     }
                 }
                 .padding(.horizontal, Space.row).padding(.vertical, Space.tight)
