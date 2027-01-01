@@ -1,0 +1,185 @@
+{
+  "machineId": "gpubox0000000000000000000000000001",
+  "hostname": "gpu-box",
+  "os": "Ubuntu 24.04.5 LTS",
+  "kind": "linux",
+  "agentVersion": "1.7.0",
+  "ts": 1798761600000,
+  "cpu": {
+    "cores": 32,
+    "usagePercent": 18.2,
+    "loadAvg1": 3.1,
+    "model": "AMD Ryzen 9 5950X 16-Core Processor"
+  },
+  "memory": {
+    "totalBytes": 137438953472,
+    "usedBytes": 39728447488,
+    "availableBytes": 97710505984
+  },
+  "gpus": [
+    {
+      "index": 0,
+      "uuid": "GPU-00000000-0000-0000-0000-000000000001",
+      "name": "NVIDIA GeForce RTX 3090",
+      "driver": "580.95.05",
+      "vramTotalBytes": 25769803776,
+      "vramUsedBytes": 22548578304,
+      "utilizationPercent": 87,
+      "temperatureC": 71,
+      "powerDrawW": 312.4,
+      "powerLimitW": 350,
+      "processes": [
+        {
+          "pid": 4242,
+          "name": "/srv/whisper/venv/bin/python",
+          "vramBytes": 9663676416,
+          "kind": "compute",
+          "utilizationPercent": 61,
+          "memUtilPercent": 30,
+          "script": "serve.py",
+          "user": "demo"
+        },
+        {
+          "pid": 4300,
+          "name": "/usr/local/bin/ollama",
+          "vramBytes": 12884901888,
+          "kind": "compute",
+          "container": "ollama",
+          "user": "root"
+        }
+      ],
+      "memUtilPercent": 44,
+      "smClockMHz": 1875,
+      "smClockMaxMHz": 2100,
+      "memClockMHz": 9501,
+      "memClockMaxMHz": 9751,
+      "pstate": "P2",
+      "fanPercent": 62,
+      "encoderPercent": 0,
+      "decoderPercent": 0,
+      "throttleReasons": [
+        "power cap"
+      ],
+      "shutdownTempC": 98,
+      "slowdownTempC": 95,
+      "maxOperatingTempC": 93,
+      "targetTempC": 83
+    }
+  ],
+  "disks": [
+    {
+      "mount": "/",
+      "totalBytes": 1073741824000,
+      "freeBytes": 442381631488,
+      "fsType": "ext4"
+    },
+    {
+      "mount": "/mnt/share",
+      "totalBytes": 0,
+      "freeBytes": 0,
+      "fsType": "nfs4",
+      "network": true,
+      "unresponsive": true
+    }
+  ],
+  "llm": {
+    "ollama": {
+      "running": true,
+      "models": [
+        {
+          "name": "llama3.3:70b",
+          "sizeBytes": 42520413916
+        },
+        {
+          "name": "qwen3:14b",
+          "sizeBytes": 12884901888
+        },
+        {
+          "name": "nomic-embed-text",
+          "sizeBytes": 274302450
+        }
+      ],
+      "loaded": [
+        {
+          "name": "qwen3:14b",
+          "sizeBytes": 12884901888
+        }
+      ]
+    },
+    "rate": {
+      "tokensPerSec": 41.6,
+      "source": "llama.cpp",
+      "model": "qwen3:14b",
+      "measuredAt": 1798761595000
+    }
+  },
+  "containers": [
+    {
+      "name": "ollama",
+      "image": "ollama/ollama:latest",
+      "state": "running",
+      "status": "Up 3 days",
+      "restartCount": 0
+    },
+    {
+      "name": "tts",
+      "image": "example/tts:1",
+      "state": "running",
+      "status": "Up 2 minutes",
+      "restartCount": 4
+    }
+  ],
+  "comfyui": {
+    "version": "0.9.1",
+    "port": 8188,
+    "running": 1,
+    "pending": 2
+  },
+  "tailnetAddress": "100.101.102.103:7799",
+  "thermal": {
+    "cpuCelsius": 58.4,
+    "cpuMaxCelsius": 61.1,
+    "sensors": [
+      {
+        "category": "CPU",
+        "sensors": [
+          {
+            "rawName": "k10temp/temp3",
+            "name": "Tccd1",
+            "celsius": 61.1
+          },
+          {
+            "rawName": "k10temp/temp4",
+            "name": "Tccd2",
+            "celsius": 58.4
+          }
+        ]
+      },
+      {
+        "category": "Memory",
+        "sensors": [
+          {
+            "rawName": "jc42/temp1",
+            "name": "DIMM 1",
+            "celsius": 40.5
+          },
+          {
+            "rawName": "jc42/temp1",
+            "name": "DIMM 2",
+            "celsius": 41
+          },
+          {
+            "rawName": "jc42/temp1",
+            "name": "DIMM 3",
+            "celsius": 41.5
+          },
+          {
+            "rawName": "jc42/temp1",
+            "name": "DIMM 4",
+            "celsius": 42
+          }
+        ]
+      }
+    ]
+  }
+}

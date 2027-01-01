@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  File:      no_backup.xml
+  Created:   2027-01-01
+  Updated:   2027-01-01
+  Developer: Kennt Kim / Calida Lab
+  Overview:  Nothing is backed up or moved to another phone.
+  Notes:     See the manifest. From Android 12 on, allowBackup alone no longer stops a transfer between phones.
+-->
+<data-extraction-rules>
+    <cloud-backup><exclude domain="root" path="." /><exclude domain="sharedpref" path="." /></cloud-backup>
+    <device-transfer><exclude domain="root" path="." /><exclude domain="sharedpref" path="." /></device-transfer>
+</data-extraction-rules>

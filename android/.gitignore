@@ -1,0 +1,15 @@
+#
+#  File:      .gitignore
+#  Created:   2027-01-01
+#  Updated:   2027-01-01
+#  Developer: Kennt Kim / Calida Lab
+#  Overview:  What the Android build makes or keeps for this machine only.
+#  Notes:     local.properties names the SDK's place on this computer.
+#
+.gradle/
+.kotlin/
+.idea/
+build/
+local.properties
+*.apk
+*.aab

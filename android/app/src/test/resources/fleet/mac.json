@@ -1,0 +1,376 @@
+{
+  "agentVersion": "1.5.0",
+  "aiRuntime": {
+    "processes": [
+      {
+        "cpuPercent": 0,
+        "kind": "ollama",
+        "memoryBytes": 34258944,
+        "pid": 1705
+      },
+      {
+        "cpuPercent": 0,
+        "kind": "ollama",
+        "memoryBytes": 83705856,
+        "pid": 1687
+      },
+      {
+        "cpuPercent": 0,
+        "kind": "ollama",
+        "memoryBytes": 12075008,
+        "pid": 1654
+      }
+    ]
+  },
+  "apple": {
+    "aneActiveFraction": 0,
+    "anePeakWatts": 2,
+    "aneWatts": 0,
+    "bandwidth": {
+      "aneGBs": 0,
+      "cpuGBs": 3.2896409600000003,
+      "gpuGBs": 0.41554944,
+      "isEstimated": false,
+      "mediaGBs": 0,
+      "otherGBs": 2.6349260799999996,
+      "totalGBs": 6.34011648,
+      "totalPeakGBs": 79.92
+    },
+    "chip": "Apple M1 Max",
+    "fanRPMs": [
+      1546.039794921875,
+      1636.192626953125
+    ],
+    "gpuClockPeakMHz": 388.8,
+    "gpuFreqsMHz": [
+      388.8,
+      486,
+      648,
+      777.6,
+      972,
+      1296
+    ],
+    "mediaGBs": 0,
+    "mediaPeakGBs": 1.998,
+    "power": {
+      "aneWatts": 0,
+      "cpuWatts": 0,
+      "dramWatts": 0,
+      "eCpuWatts": 0,
+      "gpuWatts": 0,
+      "gpuWindowSeconds": 0,
+      "pCpuWatts": 0,
+      "systemWatts": 39.89737319946289,
+      "windowSeconds": 0
+    },
+    "socWatts": 0
+  },
+  "battery": {
+    "isCharging": false,
+    "isPluggedIn": true,
+    "percent": 80
+  },
+  "cpu": {
+    "cores": 10,
+    "eCores": 2,
+    "eFreqMHz": 1191.1257230487367,
+    "eFreqsMHz": [
+      600,
+      972,
+      1332,
+      1704,
+      2064
+    ],
+    "eLevelName": "Efficiency",
+    "eUsagePercent": 34.210526315789465,
+    "loadAvg1": 7.1220703125,
+    "model": "Apple M1 Max",
+    "pCores": 8,
+    "pFreqMHz": 3191.467654976524,
+    "pFreqsMHz": [
+      600,
+      828,
+      1056,
+      1296,
+      1524,
+      1752,
+      1980,
+      2208,
+      2448,
+      2676,
+      2904,
+      3036,
+      3132,
+      3168,
+      3228
+    ],
+    "pLevelName": "Performance",
+    "pUsagePercent": 21.62358296727087,
+    "usagePercent": 12.4
+  },
+  "disks": [
+    {
+      "freeBytes": 1741170424418,
+      "mount": "/",
+      "totalBytes": 3996329328640
+    }
+  ],
+  "gpus": [
+    {
+      "driver": "Apple",
+      "freqMHz": 388.8,
+      "index": 0,
+      "name": "Apple M1 Max",
+      "powerDrawW": 0,
+      "powerLimitW": 0,
+      "processes": [],
+      "temperatureC": 58.37616157531738,
+      "utilizationPercent": 29.7,
+      "vramTotalBytes": 68719476736,
+      "vramUsedBytes": 1045151744
+    }
+  ],
+  "hostname": "studio",
+  "io": {
+    "diskReadBytesPerSec": 24082.287506642213,
+    "diskWriteBytesPerSec": 0,
+    "netDownBytesPerSec": 9791.227558054276,
+    "netUpBytesPerSec": 2259.514051858679
+  },
+  "kind": "mac",
+  "machineId": "00000000-0000-0000-0000-00000000000A",
+  "memory": {
+    "activeBytes": 18440945664,
+    "appMemoryBytes": 21871853568,
+    "availableBytes": 30550851584,
+    "cachedFilesBytes": 15194079232,
+    "compressedBytes": 14892040192,
+    "pressure": "normal",
+    "swapTotalBytes": 0,
+    "swapUsedBytes": 0,
+    "totalBytes": 68719476736,
+    "usedBytes": 44023414784,
+    "wiredBytes": 4835639296
+  },
+  "os": "macOS 27.2.1",
+  "processes": [
+    {
+      "pid": 412,
+      "name": "WindowServer",
+      "cpuPercent": 6.5,
+      "memoryBytes": 812646400
+    },
+    {
+      "pid": 549,
+      "name": "node",
+      "cpuPercent": 46.2,
+      "memoryBytes": 934281216
+    },
+    {
+      "pid": 686,
+      "name": "swift-frontend",
+      "cpuPercent": 88.4,
+      "memoryBytes": 1503238553
+    },
+    {
+      "pid": 823,
+      "name": "Safari",
+      "cpuPercent": 12.1,
+      "memoryBytes": 1288490188
+    },
+    {
+      "pid": 960,
+      "name": "kernel_task",
+      "cpuPercent": 9.3,
+      "memoryBytes": 31457280
+    },
+    {
+      "pid": 1097,
+      "name": "com.apple.WebKit.WebContent",
+      "cpuPercent": 8.8,
+      "memoryBytes": 702545920
+    },
+    {
+      "pid": 1234,
+      "name": "mds_stores",
+      "cpuPercent": 4.9,
+      "memoryBytes": 188743680
+    },
+    {
+      "pid": 1371,
+      "name": "Xcode",
+      "cpuPercent": 4.1,
+      "memoryBytes": 3758096384
+    },
+    {
+      "pid": 1508,
+      "name": "Terminal",
+      "cpuPercent": 2.7,
+      "memoryBytes": 241172480
+    },
+    {
+      "pid": 1645,
+      "name": "coreaudiod",
+      "cpuPercent": 1.9,
+      "memoryBytes": 36700160
+    },
+    {
+      "pid": 1782,
+      "name": "ollama",
+      "cpuPercent": 2,
+      "memoryBytes": 83705856
+    },
+    {
+      "pid": 1919,
+      "name": "Finder",
+      "cpuPercent": 0.6,
+      "memoryBytes": 157286400
+    },
+    {
+      "pid": 2056,
+      "name": "launchd",
+      "cpuPercent": 0.3,
+      "memoryBytes": 20971520
+    }
+  ],
+  "thermal": {
+    "batteryCelsius": 33.366658528645836,
+    "cpuCelsius": 51,
+    "cpuMaxCelsius": 54.2,
+    "fanRPMs": [
+      1546.039794921875,
+      1636.192626953125
+    ],
+    "gpuCelsius": 58.37616157531738,
+    "pressure": "nominal",
+    "sensors": [
+      {
+        "category": "CPU",
+        "sensors": [
+          {
+            "celsius": 64.13701629638672,
+            "name": "E-Core 1",
+            "rawName": "Tp09"
+          },
+          {
+            "celsius": 64.5733642578125,
+            "name": "E-Core 2",
+            "rawName": "Tp0T"
+          },
+          {
+            "celsius": 63.70637512207031,
+            "name": "P-Core 1",
+            "rawName": "Tp01"
+          },
+          {
+            "celsius": 65.0306167602539,
+            "name": "P-Core 2",
+            "rawName": "Tp05"
+          },
+          {
+            "celsius": 63.78668212890625,
+            "name": "P-Core 3",
+            "rawName": "Tp0D"
+          },
+          {
+            "celsius": 63.6734504699707,
+            "name": "P-Core 4",
+            "rawName": "Tp0H"
+          },
+          {
+            "celsius": 62.22542190551758,
+            "name": "P-Core 5",
+            "rawName": "Tp0L"
+          },
+          {
+            "celsius": 63.81388854980469,
+            "name": "P-Core 6",
+            "rawName": "Tp0P"
+          },
+          {
+            "celsius": 62.44352722167969,
+            "name": "P-Core 7",
+            "rawName": "Tp0X"
+          },
+          {
+            "celsius": 63.690834045410156,
+            "name": "P-Core 8",
+            "rawName": "Tp0b"
+          }
+        ]
+      },
+      {
+        "category": "GPU",
+        "sensors": [
+          {
+            "celsius": 59.66041564941406,
+            "name": "GPU 1",
+            "rawName": "Tg05"
+          },
+          {
+            "celsius": 59.30681610107422,
+            "name": "GPU 2",
+            "rawName": "Tg0D"
+          },
+          {
+            "celsius": 56.09703063964844,
+            "name": "GPU 3",
+            "rawName": "Tg0L"
+          },
+          {
+            "celsius": 58.44038391113281,
+            "name": "GPU 4",
+            "rawName": "Tg0T"
+          }
+        ]
+      },
+      {
+        "category": "Memory",
+        "sensors": [
+          {
+            "celsius": 50.765625,
+            "name": "Memory 1",
+            "rawName": "Tm02"
+          },
+          {
+            "celsius": 51.140625,
+            "name": "Memory 2",
+            "rawName": "Tm06"
+          },
+          {
+            "celsius": 49.1810302734375,
+            "name": "Memory 3",
+            "rawName": "Tm08"
+          },
+          {
+            "celsius": 49.1810302734375,
+            "name": "Memory 4",
+            "rawName": "Tm09"
+          }
+        ]
+      },
+      {
+        "category": "Battery",
+        "sensors": [
+          {
+            "celsius": 33.399993896484375,
+            "name": "Battery 1",
+            "rawName": "TB0T"
+          },
+          {
+            "celsius": 33.399993896484375,
+            "name": "Battery 2",
+            "rawName": "TB1T"
+          },
+          {
+            "celsius": 33.29998779296875,
+            "name": "Battery 3",
+            "rawName": "TB2T"
+          }
+        ]
+      }
+    ]
+  },
+  "ts": 1798761600000,
+  "tailnetAddress": "100.101.102.104:7799"
+}

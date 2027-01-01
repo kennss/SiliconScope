@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  File:      AndroidManifest.xml
+  Created:   2027-01-01
+  Updated:   2027-01-01
+  Developer: Kennt Kim / Calida Lab
+  Overview:  The Android viewer: one activity, and the sscope:// links it opens.
+  Notes:     ACCESS_LOCAL_NETWORK is asked for at run time from Android 17 on, and ignored before.
+             No backups: the tokens are encrypted with a key that can't leave this phone, so a restored copy could
+             not be read.
+             The activity handles rotation itself (configChanges), so turning the phone doesn't restart polling.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+
+    <application
+        android:name=".SiliconScopeApp"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/no_backup"
+        android:fullBackupContent="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="SiliconScope"
+        android:theme="@style/App">
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="sscope" android:host="pair" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

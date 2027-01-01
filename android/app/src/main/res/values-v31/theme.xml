@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  File:      theme.xml
+  Created:   2027-01-01
+  Updated:   2027-01-01
+  Developer: Kennt Kim / Calida Lab
+  Overview:  The same, for Android 12 and later, where the system draws a splash screen of its own.
+  Notes:     Keep in step with values/theme.xml.
+-->
+<resources>
+    <style name="App" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:windowSplashScreenBackground">@color/bg</item>
+    </style>
+</resources>
