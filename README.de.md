@@ -212,6 +212,21 @@ Du willst selbst bauen? Die Anleitung steht unter [Build & run](README.md#build-
 
 Die Messschicht ist eine Swift-Bibliothek, `SiliconScopeCore`, die du in eigene Tools einbinden kannst. Siehe [Using SiliconScopeCore as a library](docs/library.md) (Englisch). Eine stabile API ist sie nicht.
 
+### Auf einem Android-Handy
+
+Deine Rechner auch auf dem Handy im Blick: **[⬇ APK herunterladen](https://github.com/kennss/SiliconScope/releases/download/v5.0.0/SiliconScope-Android-0.1.0.apk)**
+(ab Android 7). Das ist eine erste Testversion. Sie zeigt, was die Maschinen in deiner Fleet gerade
+tun, und steuert nichts.
+
+1. Öffne die APK auf dem Handy. Beim ersten Mal fragt Android, ob dein Browser Apps installieren darf.
+2. Schalte auf dem Mac in SiliconScope 5.0 oder neuer **Settings → Share this Mac to Fleet** ein und
+   klicke auf **Show QR Code**. Bei einer anderen gekoppelten Maschine geht das per Rechtsklick unter
+   **Devices**.
+3. Tippe in der App auf **+** und dann auf **Scan QR code**.
+
+Das Handy verbindet sich direkt mit deinen Rechnern, über dein eigenes Netz oder Tailscale. Die App
+aktualisiert sich nicht selbst; neue Versionen erscheinen auf der [Release-Seite](https://github.com/kennss/SiliconScope/releases).
+
 ## Hauptfunktionen
 
 - **Prozess-Inspektor** *(seit 3.0)*: nimmt einen einzelnen Prozess in den Fokus und zeigt CPU

@@ -142,6 +142,16 @@ App 已使用 Developer ID 簽署並通過 **Apple 公證**，開啟時不會跳
 
 量測部分是名為 `SiliconScopeCore` 的 Swift 函式庫，可以整合進你自己的工具。請參考[當作函式庫使用](docs/library.md)（英文）。它不是穩定的 API。
 
+### 在 Android 手機上查看
+
+在手機上也能看到你的機器：**[⬇ 下載 APK](https://github.com/kennss/SiliconScope/releases/download/v5.0.0/SiliconScope-Android-0.1.0.apk)**（Android 7 以上）。目前是第一個測試版，只顯示 Fleet 中各台機器的目前狀態，沒有任何控制功能。
+
+1. 在手機上打開 APK。第一次安裝時，Android 會詢問是否允許透過瀏覽器安裝應用程式。
+2. 在 Mac 的 SiliconScope（5.0 或更新版本）中打開 **Settings → Share this Mac to Fleet**，按一下 **Show QR Code**。其他已配對的機器，在 **Devices** 裡按右鍵就能找到同樣的選單。
+3. 在手機應用程式裡點 **+**，再選 **Scan QR code**。
+
+手機透過你自己的網路或 Tailscale 直接連線到各台機器。應用程式不會自動更新，新版本請到[發布頁面](https://github.com/kennss/SiliconScope/releases)下載。
+
 ## 功能亮點
 
 - **程序檢查器** *(3.0 新增)*：鎖定單一程序，查看 CPU（P/E 拆分）、IPC、各程序**功耗（W）**、記憶體、磁碟與 **Neural Engine 記憶體**，全部免 sudo

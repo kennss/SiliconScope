@@ -141,6 +141,16 @@ Developer ID で署名し、**Apple の公証**も受けているので、Gateke
 
 計測部分は `SiliconScopeCore` という Swift ライブラリなので、自分のツールに組み込んで使えます。[ライブラリとして使う](docs/library.md)（英語）を参照してください。安定した API ではありません。
 
+### Android スマートフォンで見る
+
+スマートフォンからもマシンの状態を確認できます。**[⬇ APK をダウンロード](https://github.com/kennss/SiliconScope/releases/download/v5.0.0/SiliconScope-Android-0.1.0.apk)**（Android 7 以降）。まだ最初のテスト版です。Fleet にあるマシンの現在の状態を表示するだけで、操作する機能はありません。
+
+1. スマートフォンで APK を開きます。初回は、ブラウザからのアプリのインストールを許可するかどうかを Android が確認します。
+2. Mac の SiliconScope（5.0 以降）で **Settings → Share this Mac to Fleet** をオンにし、**Show QR Code** をクリックします。ペアリング済みの別のマシンは、**Devices** で右クリックすると同じメニューが出ます。
+3. アプリで **+** をタップし、**Scan QR code** を選びます。
+
+スマートフォンは、自分のネットワークまたは Tailscale を通じてマシンに直接接続します。アプリは自動では更新されません。新しいバージョンは[リリースページ](https://github.com/kennss/SiliconScope/releases)で公開します。
+
 ## 主な機能
 
 - **プロセスインスペクタ** *(3.0 で追加)*：1 つのプロセスについて、CPU（P/E 別）、IPC、プロセスごとの**電力（W）**、メモリ、ディスク、**Neural Engine メモリ**を表示。どれも sudo は不要

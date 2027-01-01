@@ -199,6 +199,20 @@ prompt. Requires **macOS 14+ on Apple Silicon**. It **updates itself** from here
 
 Prefer to build it yourself? See [Build & run](#build--run).
 
+### On an Android phone
+
+See your machines on your phone: **[⬇ Download the APK](https://github.com/kennss/SiliconScope/releases/download/v5.0.0/SiliconScope-Android-0.1.0.apk)** (Android 7 or later).
+This is a first test version. It shows what the machines in your Fleet are doing now, and controls
+nothing.
+
+1. Open the APK on the phone. The first time, Android asks you to allow installs from your browser.
+2. On the Mac, in SiliconScope 5.0 or later, turn on **Settings → Share this Mac to Fleet** and click
+   **Show QR Code**. For another paired machine, right-click it in **Devices**.
+3. In the app, tap **+**, then **Scan QR code**.
+
+The phone connects straight to your machines, over your own network or Tailscale. The app doesn't
+update itself: new versions appear on the [releases page](https://github.com/kennss/SiliconScope/releases).
+
 ## Highlights
 
 - **Process Inspector** *(new in 3.0)* — focus one process for CPU (P/E split), IPC,

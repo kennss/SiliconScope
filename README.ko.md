@@ -200,6 +200,19 @@ Apple Silicon**이 필요합니다. 이후 업데이트는 앱이 **알아서 �
 
 측정 부분은 `SiliconScopeCore`라는 Swift 라이브러리라서 자기 도구에 넣어 쓸 수 있습니다. [라이브러리로 쓰기](docs/library.md)(영어)를 보세요. 안정된 API는 아닙니다.
 
+### 안드로이드 폰에서 보기
+
+폰에서도 기계들의 상태를 볼 수 있습니다. **[⬇ APK 다운로드](https://github.com/kennss/SiliconScope/releases/download/v5.0.0/SiliconScope-Android-0.1.0.apk)** (Android 7 이상).
+아직 첫 시험 버전입니다. Fleet에 있는 기계들의 지금 상태를 보여 주기만 하고, 제어 기능은 없습니다.
+
+1. 폰에서 APK를 엽니다. 처음에는 브라우저로 받은 앱의 설치를 허용할지 묻습니다.
+2. Mac의 SiliconScope(5.0 이상)에서 **Settings → Share this Mac to Fleet**을 켜고 **Show QR Code**를
+   누릅니다. 페어링한 다른 기계는 **Devices**에서 우클릭하면 같은 메뉴가 나옵니다.
+3. 폰 앱에서 **+**를 누르고 **Scan QR code**를 고릅니다.
+
+폰은 내 네트워크나 Tailscale로 기계에 직접 연결합니다. 앱이 스스로 업데이트하지는 않으므로, 새 버전은
+[릴리즈 페이지](https://github.com/kennss/SiliconScope/releases)에서 받으면 됩니다.
+
 ## 주요 기능
 
 - **프로세스 인스펙터** *(3.0에서 추가)* — 프로세스 하나를 골라 CPU(P/E 구분), IPC, 프로세스별
