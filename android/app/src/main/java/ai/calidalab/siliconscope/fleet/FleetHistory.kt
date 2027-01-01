@@ -37,7 +37,7 @@ class FleetSample private constructor(
     val isGap: Boolean get() = cpu.isNaN()
 
     companion object {
-        const val LIMIT = 120
+        const val LIMIT = 150
         val GAP = FleetSample(Double.NaN, Double.NaN, emptyMap(), Double.NaN, Double.NaN, null, emptyMap())
 
         fun of(m: MachineMetrics) = FleetSample(

@@ -21,6 +21,7 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.core.SurfaceRequest
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -136,9 +137,13 @@ private fun CodeReader(onMissing: () -> Unit, onCode: (String) -> Unit) {
             return@LaunchedEffect
         }
         val thread = Executors.newSingleThreadExecutor()
-        // A long link makes a fine pattern, which the default 640 × 480 would blur.
-        val size = ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)
-        val analysis = ImageAnalysis.Builder().setResolutionSelector(ResolutionSelector.Builder().setResolutionStrategy(size).build()).build()
+        // A link with its token makes a fine pattern, which has to be read from a comfortable distance too. 16:9 leaves out
+        // only what an upright phone doesn't show either, and has sizes between 1920 and the whole sensor's.
+        val sizes = ResolutionSelector.Builder()
+            .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
+            .setResolutionStrategy(ResolutionStrategy(Size(2560, 1440), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER))
+            .build()
+        val analysis = ImageAnalysis.Builder().setResolutionSelector(sizes).build()
         analysis.setAnalyzer(thread, CodeAnalyzer { code -> view.post { report(code) } })
         try {
             provider.bindToLifecycle(owner, camera, preview, analysis)

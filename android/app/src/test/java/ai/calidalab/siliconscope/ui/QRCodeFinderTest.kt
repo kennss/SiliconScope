@@ -16,12 +16,12 @@ import org.junit.Test
 
 class QRCodeFinderTest {
     private val modules = javaClass.getResource("/pairing-qr.txt")!!.readText().trim().lines()
-    private val width = 1280
-    private val height = 720
-    private val rowStride = 1344   // cameras pad their rows
+    private val width = 2560
+    private val height = 1440
+    private val rowStride = 2624   // cameras pad their rows
 
     /** The code on a screen in a dim room, [turned] by quarters: dark grey on light grey, getting darker to one side. */
-    private fun picture(turned: Int, scale: Int = 9): ByteArray {
+    private fun picture(turned: Int, scale: Int = 12): ByteArray {
         val n = modules.size
         val left = (width - n * scale) / 2
         val top = (height - n * scale) / 2
@@ -36,7 +36,7 @@ class QRCodeFinderTest {
                 2 -> modules[n - 1 - row][n - 1 - column]
                 else -> modules[column][n - 1 - row]
             } == '#' else true
-            if (x >= width) 0 else ((if (isDark) 50 else 200) - x / 32).toByte()
+            if (x >= width) 0 else ((if (isDark) 50 else 200) - x / 64).toByte()
         }
     }
 
@@ -52,8 +52,11 @@ class QRCodeFinderTest {
         }
     }
 
-    @Test fun readsASmallCode() {
-        assertEquals("studio", PairingLink.parse(QRCodeFinder.find(picture(0, scale = 4), width, height, rowStride).orEmpty())?.name)
+    /** From across the desk, where a module is 4 pixels, to a code that fills the picture. */
+    @Test fun readsTheCodeFromFarAndNear() {
+        for (scale in listOf(4, 5, 6, 9, 14, 20, 24)) {
+            assertEquals("${scale} px", "studio", PairingLink.parse(QRCodeFinder.find(picture(0, scale), width, height, rowStride).orEmpty())?.name)
+        }
     }
 
     @Test fun findsNothingInAPictureWithoutACode() {

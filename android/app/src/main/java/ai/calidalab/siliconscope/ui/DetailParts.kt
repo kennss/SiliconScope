@@ -5,7 +5,7 @@
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  What the detail cards need beside the atoms: a card as tall as its content, a labelled chart, two
 //             sections side by side where there is room, and a list that opens. Counterpart of DetailParts.swift.
-//  Notes:     Charts cover what the app has seen since it opened, at most 120 answers.
+//  Notes:     Charts cover what the app has seen since it opened, at most 150 answers.
 //
 package ai.calidalab.siliconscope.ui
 
