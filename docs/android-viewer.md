@@ -67,6 +67,10 @@ cd android
 ./gradlew :app:testDebugUnitTest :app:lintDebug
 ./gradlew :app:assembleRelease    # app/build/outputs/apk/release/app-release.apk
 adb install -r app/build/outputs/apk/release/app-release.apk
+
+scripts/build-android.sh          # 배포용: 테스트 + 빌드 + 서명 확인 → dist/SiliconScope-Android-<버전>.apk
 ```
 
-릴리스 빌드는 아직 **debug 키로 서명**한다. 내 폰에 설치하는 용도다. 배포하려면 전용 키가 필요하고, 키가 달라지면 기존 설치본은 지우고 새로 깔아야 한다.
+배포용 키는 저장소 밖 `~/.siliconscope-keys/`에 있다 (2027-01-02 생성). 안드로이드는 같은 키로 서명한 것만 업데이트로 받아들이므로, **이 키를 잃어버리면 이미 깔린 앱을 더는 업데이트할 수 없다.** 키가 없는 컴퓨터에서는 debug 키로 서명되고, 그 APK는 `build-android.sh`가 거부한다.
+
+**개발자 확인 제도** (2027-01-02, developer.android.com/developer-verification 확인): 웹에서 직접 받는 APK에는 아직 적용되지 않는다. 2027년 전 세계로 넓어지면 패키지 이름과 키를 Android Developer Console에 등록해야 할 수 있다($25, 신분증). 등록하지 않은 앱은 사용자가 개발자 옵션에서 허용하고 하루를 기다려야 설치된다.
