@@ -220,7 +220,7 @@ enum MenuBarItemRenderer {
         case .cpuEfficiency:   return s.cpu.eUsage
         case .cpuPerformance:  return s.cpu.pUsage
         case .gpuUtilisation:  return s.gpu.usage
-        case .gpuMemory:       return s.gpu.inUseMemoryFraction
+        case .gpuMemory:       return s.gpu.inUseFraction(ofTotal: s.memory.totalBytes)
         case .mediaThroughput: return min(1, s.bandwidth.mediaGBs / max(m.mediaPeakGBs, 0.5))
         case .anePower:        return s.aneFraction(peakWatts: m.anePeakWatts)
         case .memoryUsed:      return s.memory.usedFraction

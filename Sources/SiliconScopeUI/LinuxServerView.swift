@@ -14,7 +14,7 @@
 //             (load, VRAM, temperature), and the chosen card's chart, detail and processes below —
 //             four rows, still never taller than This Mac.
 //             Deliberately omits Apple-only concepts (ANE / E-P / Media).
-//  Notes:     Reuses the app's shared `WellChart` + `MetricPalette` (NOT Swift Charts)
+//  Notes:     Reuses the shared `WellChart` + `Palette` (NOT Swift Charts)
 //             so it matches the local cards — GPU=green, VRAM=sky-cyan, CPU=blue, RAM=amber. Each
 //             chart card stacks two equal wells on 0…1 (util ÷100; VRAM/RAM fractions as-is), both
 //             bars, one per sample: utilisation above, memory in use below. Memory is bars here, not
@@ -23,28 +23,31 @@
 //             Driven by remote MachineMetrics + the fleet's rolling history.
 //
 import SwiftUI
-import SiliconScopeCore
+import SiliconScopeFleet
 
-struct LinuxServerView: View {
-    let fleet: FleetMonitor
-    let machineID: String
-
-    private var entry: FleetEntry? { fleet.entries.first { $0.id == machineID } }
-    private var history: [FleetSample] { fleet.history[machineID] ?? [] }
+@available(iOS 17, *)
+public struct LinuxServerView: View {
+    let entry: FleetEntry?
+    let history: [FleetSample]
+    let showsHeader: Bool   // false → the app draws what it says above the page
     /// The card chosen among several (FleetGPU.historyKey); the first card until one is picked, or
     /// when the chosen one is no longer reported.
     @State private var chosenGPU: String?
+
+    public init(entry: FleetEntry?, history: [FleetSample], showsHeader: Bool = true) {
+        self.entry = entry; self.history = history; self.showsHeader = showsHeader
+    }
 
     private func selectedGPU(_ m: MachineMetrics) -> FleetGPU? {
         m.gpus.first { $0.historyKey == chosenGPU } ?? m.gpus.first
     }
 
-    var body: some View {
+    public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.section) {
                 if let m = entry?.metrics {
                     let g = selectedGPU(m)
-                    header(m)
+                    if showsHeader { header(m) }
                     if m.gpus.count > 1, let g { gpuChips(m.gpus, selected: g) }
 
                     // Rows sit on the same grid constants as This Mac, and there are three of them to
@@ -57,14 +60,14 @@ struct LinuxServerView: View {
                         HStack(alignment: .top, spacing: Space.row) {
                             dualChart(title: m.gpus.count > 1 ? "GPU \(g.index) / VRAM" : "GPU / VRAM",
                                       caption: gpuCaption(g),
-                                      history.gpuUtil(g), MetricPalette.gpuC,
-                                      history.vramFrac(g), MetricPalette.gpuMemC)
+                                      history.gpuUtil(g), Palette.gpu.color,
+                                      history.vramFrac(g), Palette.vram.color)
                             // The questions asked of Apple Silicon, asked of the NVIDIA card:
                             // bandwidth-bound? boosting? held back, and by what? Only from an agent
                             // that reports them.
                             if g.hasExtendedDetail { gpuDetailCard(g, several: m.gpus.count > 1) }
                         }
-                        .frame(minHeight: Layout.Row.dense)
+                        .frame(minHeight: Sizes.Row.dense)
                     }
 
                     // What runs on the machine: the card's processes, the AI runtime, and the
@@ -79,18 +82,18 @@ struct LinuxServerView: View {
                             if showRuntime { runtimeCard(m) }
                             if let containers = m.containers { containersCard(containers) }
                         }
-                        .frame(height: Layout.Row.scrolling)
+                        .frame(height: Sizes.Row.scrolling)
                     }
 
                     HStack(alignment: .top, spacing: Space.row) {
                         dualChart(title: "CPU / RAM", caption: cpuCaption(m),
-                                  history.map { $0.cpu / 100 }, MetricPalette.cpuC,
-                                  history.map { $0.memFrac }, MetricPalette.ramC)
+                                  history.map { $0.cpu / 100 }, Palette.pCPU.color,
+                                  history.map { $0.memFrac }, Palette.eCPU.color)
                         // nil disks = an agent too old to report them → no card, not an empty one.
                         if let disks = m.disks, !disks.isEmpty { storageCard(disks) }
                     }
                     // The GPU row's height, so the two chart cards (and their wells) match.
-                    .frame(height: Layout.Row.dense)
+                    .frame(height: Sizes.Row.dense)
                 }
             }
             .padding(Space.page)
@@ -115,7 +118,7 @@ struct LinuxServerView: View {
         HStack(spacing: Space.card) {
             Image(systemName: "server.rack")
             VStack(alignment: .leading, spacing: Space.hair) {
-                Text(m.hostname).font(.system(.title3, design: .monospaced).bold())
+                Text(m.hostname).font(Theme.mono(15).bold())
                 // Two lines, software then hardware: one line got truncated in the middle and lost
                 // the core count and RAM in exactly the part that was elided.
                 Text("\(m.os) · agent \(m.agentVersion)").font(Theme.font(.caption)).foregroundStyle(.secondary)
@@ -140,25 +143,25 @@ struct LinuxServerView: View {
                 Button { chosenGPU = g.historyKey } label: {
                     VStack(alignment: .leading, spacing: Space.tight) {
                         HStack(spacing: Space.row) {
-                            Text("GPU \(g.index)").font(.system(.caption, design: .monospaced).bold())
+                            Text("GPU \(g.index)").font(Theme.mono(10, .medium))
                             Text(g.name).font(Theme.font(.caption)).foregroundStyle(.secondary)
                                 .lineLimit(1).truncationMode(.middle)
                             Spacer(minLength: 0)
-                            Text("\(Int(g.temperatureC))°C").font(.system(.caption, design: .monospaced))
+                            Text("\(Int(g.temperatureC))°C").font(Theme.mono(10))
                                 .foregroundStyle(.secondary)
                         }
                         Bar(label: "GPU", value: g.utilizationPercent / 100,
-                            detail: FleetReadout.percent(g.utilizationPercent), encoding: .identity(MetricPalette.gpuC))
+                            detail: FleetReadout.percent(g.utilizationPercent), encoding: .identity(Palette.gpu.color))
                         Bar(label: "VRAM", value: g.vramFraction,
                             detail: "\(gb(g.vramUsedBytes)) / \(gb(g.vramTotalBytes))",
-                            encoding: .identity(MetricPalette.gpuMemC))
+                            encoding: .identity(Palette.vram.color))
                     }
                     .padding(Space.section)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                     .background(RoundedRectangle(cornerRadius: Radius.panel)
                         .fill(.quaternary.opacity(isSelected ? 0.8 : 0.35)))
                     .overlay(RoundedRectangle(cornerRadius: Radius.panel)
-                        .strokeBorder(isSelected ? MetricPalette.gpuC.opacity(0.6) : .clear))
+                        .strokeBorder(isSelected ? Palette.gpu.color.opacity(0.6) : .clear))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -169,24 +172,24 @@ struct LinuxServerView: View {
 
     private func gpuCaption(_ g: FleetGPU?) -> Text {
         guard let g else { return Text("no GPU").foregroundStyle(.secondary) }
-        return tag("GPU", MetricPalette.gpuC)
+        return tag("GPU", Palette.gpu.color)
             + dim(" \(FleetReadout.percent(g.utilizationPercent)) · \(FleetReadout.gpuPower(g)) · \(Int(g.temperatureC))°C\n")
-            + tag("VRAM", MetricPalette.gpuMemC)
+            + tag("VRAM", Palette.vram.color)
             + dim(" \(gb(g.vramUsedBytes)) / \(gb(g.vramTotalBytes))")
     }
 
     private func cpuCaption(_ m: MachineMetrics) -> Text {
-        tag("CPU", MetricPalette.cpuC)
+        tag("CPU", Palette.pCPU.color)
             + dim(" \(FleetReadout.cpu(m))\n")
-            + tag("RAM", MetricPalette.ramC)
+            + tag("RAM", Palette.eCPU.color)
             + dim(" \(FleetReadout.ram(m))")
     }
 
     private func tag(_ s: String, _ c: Color) -> Text {
-        Text(s).font(.system(.caption, design: .monospaced).bold()).foregroundStyle(c)
+        Text(s).font(Theme.mono(10, .medium)).foregroundStyle(c)
     }
     private func dim(_ s: String) -> Text {
-        Text(s).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
+        Text(s).font(Theme.mono(10)).foregroundStyle(.secondary)
     }
 
     /// A card with a tinted value caption, utilisation `a` and memory in use `b` as bars in two
@@ -238,16 +241,16 @@ struct LinuxServerView: View {
                         // container go underneath, where a narrow card can't squeeze the name.
                         VStack(alignment: .leading, spacing: 0) {
                             HStack {
-                                Text(p.displayName).font(.system(.caption, design: .monospaced)).lineLimit(1)
+                                Text(p.displayName).font(Theme.mono(10)).lineLimit(1)
                                     .help(p.name)
                                 Spacer(minLength: Space.row)
                                 // Its share of the card (SMs busy), where the driver attributes it.
                                 if let sm = p.utilizationPercent {
-                                    Text("\(Int(sm.rounded()))%").font(.system(.caption2, design: .monospaced))
+                                    Text("\(Int(sm.rounded()))%").font(Theme.mono(10, .medium))
                                         .help(p.memUtilPercent.map { "SMs \(Int(sm.rounded()))% · memory \(Int($0.rounded()))%" }
                                               ?? "SMs \(Int(sm.rounded()))%")
                                 }
-                                Text(gb(p.vramBytes)).font(.system(.caption2, design: .monospaced))
+                                Text(gb(p.vramBytes)).font(Theme.mono(10, .medium))
                                     .foregroundStyle(.secondary)
                             }
                             Text(FleetReadout.processDetail(p))
@@ -290,7 +293,7 @@ struct LinuxServerView: View {
             if let v = c.version { Text(v).font(Theme.font(.caption)).foregroundStyle(.tertiary) }
             Spacer()
             Text(FleetReadout.comfyUIQueue(c))
-                .font(.system(.caption, design: .monospaced))
+                .font(Theme.mono(10))
         }
     }
 
@@ -305,7 +308,7 @@ struct LinuxServerView: View {
                 VStack(alignment: .leading, spacing: Space.tight) {
                     ForEach(containers, id: \.name) { c in
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(c.name).font(.system(.caption, design: .monospaced)).lineLimit(1)
+                            Text(c.name).font(Theme.mono(10)).lineLimit(1)
                             HStack(spacing: Space.row) {
                                 // The status gives way; the restart count never wraps or truncates —
                                 // it is the reading that matters on this row.
@@ -341,7 +344,7 @@ struct LinuxServerView: View {
             HStack(spacing: Space.row) {
                 Text(r.sourceLabel).font(Theme.font(.caption)).foregroundStyle(.secondary)
                 if let model = r.model {
-                    Text(model).font(.system(.caption2, design: .monospaced))
+                    Text(model).font(Theme.mono(10, .medium))
                         .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 }
                 Spacer()
@@ -365,12 +368,12 @@ struct LinuxServerView: View {
                 let loaded = loadedNames.contains(model.name)
                 HStack {
                     Circle().fill(loaded ? Color.green : Color.secondary.opacity(0.4))
-                        .frame(width: Layout.Dot.linux, height: Layout.Dot.linux)
-                    Text(model.name).font(.system(.caption, design: .monospaced))
+                        .frame(width: Sizes.Dot.linux, height: Sizes.Dot.linux)
+                    Text(model.name).font(Theme.mono(10))
                         .foregroundStyle(loaded ? Color.green : Color.primary)
                         .lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: Space.row)
-                    Text(gb(model.sizeBytes)).font(.system(.caption2, design: .monospaced)).foregroundStyle(.secondary)
+                    Text(gb(model.sizeBytes)).font(Theme.mono(10, .medium)).foregroundStyle(.secondary)
                         .fixedSize()
                 }
                 .accessibilityElement(children: .combine)
@@ -394,7 +397,7 @@ struct LinuxServerView: View {
     private func labelled(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: Space.hair) {
             Text(label).font(Theme.font(.caption)).foregroundStyle(.secondary)
-            Text(value).font(.system(.callout, design: .monospaced)).lineLimit(1)
+            Text(value).font(Theme.mono(12)).lineLimit(1)
         }
     }
 

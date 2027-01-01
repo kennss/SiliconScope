@@ -28,7 +28,7 @@ struct RenameMachineView: View {
                 Section {
                     TextField("Name", text: $name).disableAutocorrection(true)
                 } footer: {
-                    Text("A name for this iPhone's own list. Leave it empty to go back to the name the machine reports.")
+                    Text("A name for this device's own list. Leave it empty to go back to the name the machine reports.")
                 }
             }
             .navigationTitle("Rename machine")

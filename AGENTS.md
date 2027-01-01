@@ -34,7 +34,7 @@ well it is written — two well-tested PRs already were (#70, #73).
   `cd agent && go test ./...` on Linux (the Go agent does not build for macOS).
 - `SiliconScopeCore` and `SiliconScopeFleet` must not `import SwiftUI`. Private-API declarations
   stay in `CIOReport`. `SiliconScopeFleet` (the receiving half of Fleet) and `SiliconScopeUI` (the
-  colours) also build for iOS 15, for the iPhone app in `ios/`, so nothing macOS-only goes in them
+  design and the dashboard) also build for iOS 15, for the iPhone and iPad app in `ios/`, so nothing macOS-only goes in them
   without `#if os(macOS)`.
 - Every source file starts with the project header (File / Created / Updated / Developer /
   Overview / Notes); bump `Updated:` on any file you change. Comments and UI text are English.

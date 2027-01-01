@@ -1,7 +1,7 @@
 //
 //  File:      Network.swift
 //  Created:   2026-06-08
-//  Updated:   2026-10-16
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Network throughput (download/upload bytes per second) sampled sudolessly
 //             via getifaddrs. Stateful: diffs interface byte counters against the
@@ -15,65 +15,14 @@
 //             name, an internal link-local-only interface can take the place of the Ethernet
 //             that carries the traffic. The primary interface comes from System Configuration
 //             ("PrimaryInterface") and is re-read at most every `primaryRefresh` seconds.
-//             `interfaces` is an additive field: decode uses decodeIfPresent so older
-//             recordings and fleet wire frames (which omit it) still decode as an empty
-//             array rather than throwing .keyNotFound.
+//             The sample itself (NetworkSample) is in SiliconScopeFleet, shared with the iPhone and iPad app.
 //
 import Foundation
 import SystemConfiguration
 
-/// Per-interface throughput for one sample tick.
-public struct InterfaceStat: Sendable, Equatable, Codable, Identifiable {
-    /// Friendly display name from SystemConfiguration, e.g. "Wi-Fi", "Ethernet", "Thunderbolt Bridge".
-    /// Falls back to the BSD name when SC has no display name.
-    public var name: String
-    /// BSD interface name, e.g. "en0".
-    public var bsdName: String
-    public var downloadBytesPerSec: Double
-    public var uploadBytesPerSec: Double
-    public var id: String { bsdName }
-
-    public init(name: String, bsdName: String,
-                downloadBytesPerSec: Double, uploadBytesPerSec: Double) {
-        self.name = name
-        self.bsdName = bsdName
-        self.downloadBytesPerSec = downloadBytesPerSec
-        self.uploadBytesPerSec = uploadBytesPerSec
-    }
-}
-
-public struct NetworkSample: Sendable, Equatable, Codable {
-    public var downloadBytesPerSec: Double = 0
-    public var uploadBytesPerSec: Double = 0
-    /// Per-interface breakdown for active physical interfaces with an IP address, in fixed order.
-    /// Empty on recordings / fleet frames that predate this field.
-    public var interfaces: [InterfaceStat] = []
-
-    /// nil on older recordings/remote agents; [] means no usable local addresses.
-    public var localAddresses: [NetworkAddress]?
-
-    /// Address association is always by BSD identity within this snapshot, including replay.
-    /// nil means this recording did not report addresses; [] means none for this interface.
-    public func addresses(for bsdName: String) -> [NetworkAddress]? {
-        localAddresses.map { NetworkAddressSampler.ordered($0.filter { $0.interface == bsdName }) }
-    }
-
-    public init() {}
-
-    /// Hand-written decoder so `interfaces` decodes as [] when absent (older recordings /
-    /// fleet wire), rather than throwing .keyNotFound and dropping the entire frame.
-    public init(from decoder: any Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        downloadBytesPerSec = try c.decodeIfPresent(Double.self, forKey: .downloadBytesPerSec) ?? 0
-        uploadBytesPerSec   = try c.decodeIfPresent(Double.self, forKey: .uploadBytesPerSec)   ?? 0
-        interfaces          = try c.decodeIfPresent([InterfaceStat].self, forKey: .interfaces)  ?? []
-        localAddresses = try c.decodeIfPresent([NetworkAddress].self, forKey: .localAddresses)
-    }
-}
-
 public final class NetworkSampler {
     // Maximum interface rows to report in the breakdown to keep dashboard card height fixed.
-    public static let maxInterfaceRows = 2
+    public static let maxInterfaceRows = NetworkSample.maxInterfaceRows
 
     // Per-interface counters from the previous tick, keyed by BSD name.
     private var previousIn:  [String: UInt64] = [:]
@@ -269,6 +218,6 @@ public final class NetworkSampler {
                 if routable { out[bsd, default: InterfaceRawInfo()].hasRoutableAddress = true }
             }
         }
-        return (out, NetworkAddressSampler.ordered(addresses))
+        return (out, NetworkAddress.ordered(addresses))
     }
 }

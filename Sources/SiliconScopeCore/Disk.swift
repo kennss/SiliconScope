@@ -1,7 +1,7 @@
 //
 //  File:      Disk.swift
 //  Created:   2026-06-08
-//  Updated:   2026-10-15
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Disk I/O throughput (read/write bytes per second) and boot-volume
 //             capacity, sampled sudolessly. I/O via IOBlockStorageDriver statistics
@@ -14,29 +14,6 @@
 import Foundation
 import IOKit
 import CIOReport
-
-public struct DiskSample: Sendable, Equatable, Codable {
-    public var readBytesPerSec: Double = 0
-    public var writeBytesPerSec: Double = 0
-    public var totalBytes: UInt64 = 0
-    public var freeBytes: UInt64 = 0
-
-    /// Internal SSD host I/O counters; nil means unavailable (including old recordings).
-    public var ssdBootReadBytes: UInt64?
-    public var ssdBootWriteBytes: UInt64?
-    public var ssdLifetimeReadBytes: UInt64?
-    public var ssdLifetimeWriteBytes: UInt64?
-    public var ssdSMART: [SSDSMARTSample]?
-
-    public init() {}
-
-    private static let gb = 1024.0 * 1024.0 * 1024.0
-    public var totalGB: Double { Double(totalBytes) / Self.gb }
-    public var freeGB: Double { Double(freeBytes) / Self.gb }
-    public var usedFraction: Double {
-        totalBytes > 0 ? Double(totalBytes - min(freeBytes, totalBytes)) / Double(totalBytes) : 0
-    }
-}
 
 public final class DiskSampler {
     private var ssdTracker = SSDCounterTracker()

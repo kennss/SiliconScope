@@ -3,7 +3,7 @@
 //  Created:   2027-01-01
 //  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
-//  Overview:  What the iPhone app's views observe: an ObservableObject mirror of FleetPoller, which does the
+//  Overview:  What the iPhone and iPad app's views observe: an ObservableObject mirror of FleetPoller, which does the
 //             work in SiliconScopeFleet, shared with the Mac app. The Mac's counterpart is FleetMonitor.
 //  Notes:     ObservableObject rather than @Observable, which needs iOS 17. `tailscaleIsOff` is true only
 //             when it matters: a machine that only Tailscale would reach isn't answering, and this phone
@@ -41,6 +41,11 @@ final class FleetModel: ObservableObject {
     @Published var page: String { didSet { UserDefaults.standard.set(page, forKey: "page") } }
     static let fleetPage = ""
 
+    /// Which screens an iPad shows while it has room for either: the Mac's dashboard, or the phone's tiles, which are
+    /// read from further away.
+    enum Look: String { case dashboard, tiles }
+    @Published var look: Look { didSet { UserDefaults.standard.set(look.rawValue, forKey: "look") } }
+
     /// Seconds between two readings, for every machine: often beside the Mac one is working on, seldom away from
     /// home or on a screen that is on all day.
     @Published var refreshSeconds: Int {
@@ -63,6 +68,7 @@ final class FleetModel: ObservableObject {
 
     init() {
         page = UserDefaults.standard.string(forKey: "page") ?? Self.fleetPage
+        look = UserDefaults.standard.string(forKey: "look").flatMap(Look.init) ?? .dashboard
         keepsScreenOn = UserDefaults.standard.bool(forKey: "keepsScreenOn")
         let chosen = UserDefaults.standard.integer(forKey: "refreshSeconds")
         refreshSeconds = Self.refreshChoices.contains(chosen) ? chosen : 3

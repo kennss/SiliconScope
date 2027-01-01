@@ -3,15 +3,13 @@
 //  Created:   2026-06-08
 //  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
-//  Overview:  What only the Mac app's design has: the card with its menu-bar pin and Hide item, the
-//             line chart (Sparkline), menu-bar glyph sizes, the dashboard's grid and window
-//             dimensions, and PopoverButtonStyle. The design itself — colours, type, spacing, charts,
-//             meters, rows — is in SiliconScopeUI, shared with the iPhone app and re-exported to
-//             this module from here. All in-app text is English.
+//  Overview:  What only the Mac app's design has: the line chart (Sparkline), menu-bar glyph sizes,
+//             window dimensions, and PopoverButtonStyle. The design itself — colours, type, spacing,
+//             charts, cards — and the dashboard drawn with it are in SiliconScopeUI, shared with the
+//             iPhone and iPad app and re-exported to this module from here. All in-app text is English.
 //  Notes:     Cards are neutral (no per-card colors) so data — not chrome — carries the eye.
-//             Bottleneck.color lives here (UI layer) so SiliconScopeCore stays SwiftUI-free.
-//             Layout holds every fixed dimension, named by role; see docs/design-system.md.
-//             Layout.Row's fixed-vs-minHeight comments are load-bearing (#23/#25/#16).
+//             Layout names every fixed dimension by role, SiliconScopeUI's Sizes among them; see
+//             docs/design-system.md.
 //             Charts: bars (one per sample) in every card, dropdown and Fleet view; Sparkline's
 //             line only where bars cannot go — overlays, and the Inspector's memory. Line charts
 //             take MetricsEngine.History.lineWindow samples; bar charts as many of
@@ -71,32 +69,9 @@ enum Layout {
     typealias Column = Sizes.Column
     typealias Meter = Sizes.Meter
     typealias Dot = Sizes.Dot
+    typealias Row = Sizes.Row
+    typealias Control = Sizes.Control
     static let hairline = Sizes.hairline
-
-    /// Dashboard grid row heights (`DashboardView`). On the dashboard these are resting heights:
-    /// a window with height to spare grows its rows from here (`FillingRows`), never below.
-    enum Row {
-        /// AI cockpit pair — **minHeight**. Content-driven, both cards are short.
-        static var aiCockpit: CGFloat { UIScale.scaled(108) }
-        /// SensorsCard in the narrow/remote variant — **minHeight**.
-        static var sensorsNarrow: CGFloat { UIScale.scaled(120) }
-        /// CPU + Accelerator — **explicit height, not content-driven**. Both cards carry a fill-graph that absorbs
-        /// content changes by shrinking/growing, so the card size stays put (#24).
-        static var graphed: CGFloat { UIScale.scaled(166) }
-        /// CPU + Accelerator — about 80 % of `graphed`: the readings live in the wells' label
-        /// strips, so there are no meter rows above the charts.
-        static var wells: CGFloat { UIScale.scaled(132) }
-        /// Memory/Bandwidth and Network/Disk — **minHeight, never a fixed height**. These cards
-        /// are graphless (trends live inside the sections), and the dense Memory column's
-        /// intrinsic height (~188 pt) can exceed a fixed 176 by a few points under some macOS
-        /// versions' text metrics, spilling into the neighbouring card (#25, a re-run of #23).
-        /// Growing to fit makes the overflow structurally impossible.
-        /// **This is the row that bounds the zoom ceiling** (docs/design-system.md §7 Q1).
-        static var dense: CGFloat { UIScale.scaled(176) }
-        /// Sensors + Processes — **explicit height**. ProcessCard scrolls its list internally, so it
-        /// needs a bounded height; a bare minHeight lets the whole list expand and balloons the window.
-        static var scrolling: CGFloat { UIScale.scaled(196) }
-    }
 
     /// Window, sheet and popover sizes.
     enum Surface {
@@ -118,127 +93,6 @@ enum Layout {
         static var mainWindowMin: CGSize { CGSize(width: UIScale.scaled(640), height: UIScale.scaled(600)) }
     }
 
-    /// Controls.
-    enum Control {
-        /// `PopoverButtonStyle` — uniform button height across every menu-bar surface.
-        static var buttonHeight: CGFloat { UIScale.scaled(28) }
-        /// Fleet overview tile minimum.
-        static var tileMinHeight: CGFloat { UIScale.scaled(26) }
-        /// Disclosure chevron / leading icon slots.
-        static var chevronWidth: CGFloat { UIScale.scaled(16) }
-        static var iconWidth: CGFloat { UIScale.scaled(15) }
-    }
-
-}
-
-extension Bottleneck {
-    /// UI accent for each verdict: neutral when fine, amber/green for the workload
-    /// profiles, red for the two problem states. Kept out of KtopCore (no SwiftUI there).
-    var color: Color {
-        switch self {
-        case .idle:             return Theme.faint
-        case .gpuActive:        return Theme.accent
-        case .computeBound:     return Theme.heat(0.4)   // GPU well-utilized — healthy
-        case .bandwidthBound:   return Theme.heat(0.7)   // a known limiter, expected
-        case .thermalThrottled: return Theme.heat(1)
-        case .memoryPressured:  return Theme.heat(1)
-        }
-    }
-}
-
-extension MemoryBudget.Risk {
-    /// UI accent: neutral when OK, amber when tight, red while swapping.
-    var color: Color {
-        switch self {
-        case .ok:       return Theme.dim
-        case .tight:    return Theme.heat(0.7)
-        case .swapping: return Theme.heat(1)
-        }
-    }
-    var label: String {
-        switch self {
-        case .ok:       return "OK"
-        case .tight:    return "tight"
-        case .swapping: return "swapping"
-        }
-    }
-}
-
-/// How a dashboard card hides itself. The dashboard sets one on each of its cards; anywhere else
-/// (the Process Inspector) it is nil and the card has no Hide item.
-struct CardHideAction: Sendable {
-    let perform: @MainActor @Sendable () -> Void
-}
-
-extension EnvironmentValues {
-    @Entry var cardHideAction: CardHideAction? = nil
-}
-
-/// The card header's "Hide" context menu — absent, not empty, when the card cannot be hidden.
-private struct CardHideMenu: ViewModifier {
-    let title: String
-    let action: CardHideAction?
-    func body(content: Content) -> some View {
-        if let action {
-            content
-                .contentShape(Rectangle())
-                .contextMenu { Button("Hide \(title)") { action.perform() } }
-        } else {
-            content
-        }
-    }
-}
-
-struct Card<Content: View, Graph: View>: View {
-    @Environment(\.cardHideAction) private var hideAction
-    let title: String
-    var menuBarPin: Binding<Bool>? = nil   // when set, a switch in the title promotes the card to the menu bar
-    var alert: Color? = nil                // non-nil → warning state: colored border (memory pressure / GPU throttle)
-    @ViewBuilder var content: Content
-    /// Optional graph that fills the card's spare space BELOW the content (in-flow, fill: true), so a
-    /// card with few Bars uses its full lower area instead of leaving a gap (#24). It sits in a
-    /// FIXED-height row, so it absorbs content changes by shrinking/growing rather than resizing the
-    /// card. Graphless cards pass EmptyView (collapses; content stays top-aligned).
-    @ViewBuilder var graph: Graph
-
-    init(title: String, menuBarPin: Binding<Bool>? = nil, alert: Color? = nil,
-         @ViewBuilder content: () -> Content,
-         @ViewBuilder graph: () -> Graph) {
-        self.title = title
-        self.menuBarPin = menuBarPin
-        self.alert = alert
-        self.content = content()
-        self.graph = graph()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.hair) {
-            HStack(spacing: Space.row) {
-                CardTitle(title)
-                Spacer(minLength: 0)
-                if let pin = menuBarPin { MenuBarPin(isOn: pin) }
-            }
-            // The header only: AI Workload and Processes rows carry context menus of their own.
-            // Settings › Dashboard lists every card, hidden ones included, to bring one back.
-            .modifier(CardHideMenu(title: title, action: hideAction))
-            // Rows flow top-down at natural height, then the graph (when present) fills the space
-            // BELOW them — so a card with few Bars (e.g. CPU) uses its full lower area instead of
-            // leaving a gap above a short bottom-pinned chart (#24). Graphless cards pass EmptyView,
-            // which collapses; the row's minHeight + clip keep a tall graph from spilling past the card.
-            content
-            graph
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.top, Space.cardGraphGap)   // breathing room between the last Bar and the chart (~one Bar tall)
-        }
-        .cardSurface(alert: alert)
-    }
-}
-
-extension Card where Graph == EmptyView {
-    /// Graphless card (most cards): keeps existing `Card(title:) { ... }` call sites working.
-    init(title: String, menuBarPin: Binding<Bool>? = nil, alert: Color? = nil, @ViewBuilder content: () -> Content) {
-        self.init(title: title, menuBarPin: menuBarPin, alert: alert, content: content, graph: { EmptyView() })
-    }
 }
 
 /// One series in a chart: the numbers and the colour that identifies them.

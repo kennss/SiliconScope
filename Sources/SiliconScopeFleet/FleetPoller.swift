@@ -53,7 +53,8 @@ public final class FleetPoller {
         didSet { if interval != oldValue, ticker != nil { startTicking() } }
     }
 
-    private static let historyLimit = 120    // 6 min at 3 s
+    /// As many samples as a dashboard draws of this Mac: 7.5 min at 3 s.
+    private static let historyLimit = MetricsEngine.History.capacity
     private static let lastSeenSaveInterval: TimeInterval = 60
 
     private let now: () -> Date

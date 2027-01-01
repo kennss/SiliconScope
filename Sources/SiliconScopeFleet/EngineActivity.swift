@@ -1,7 +1,7 @@
 //
 //  File:      EngineActivity.swift
 //  Created:   2026-07-27
-//  Updated:   2026-11-20
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Latched "is this engine doing work" flags for the AI Workload card's CPU / GPU / ANE
 //             / Media rows. A bare threshold on a live sample flaps: a GPU hovering around the

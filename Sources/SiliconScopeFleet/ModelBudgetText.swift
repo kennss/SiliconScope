@@ -1,19 +1,18 @@
 //
 //  File:      ModelBudgetText.swift
 //  Created:   2026-11-20
-//  Updated:   2026-11-20
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  The one wording of the model budget — "~16B in 11 GB usable" and the tooltip that
 //             shows the subtraction behind it — shared by the dashboard's AI Runtime card and the
 //             menu-bar popover, so the same reading is never phrased two ways.
-//  Notes:     UI layer (strings), not Core: MemoryBudget stays a value type. The reserve rule in
+//  Notes:     Strings only, apart from MemoryBudget, which stays a value type. The reserve rule in
 //             the tooltip is read from MemoryBudget's own constants, so the explanation cannot
 //             drift from the arithmetic.
 //
 import Foundation
-import SiliconScopeCore
 
-extension MemoryBudget {
+public extension MemoryBudget {
     private static let bytesPerGB = 1_073_741_824.0
 
     /// The line: the largest model that fits now, and the memory it was sized against. With a

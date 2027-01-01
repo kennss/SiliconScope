@@ -1,7 +1,7 @@
 //
 //  File:      CompactDisclosureStyle.swift
 //  Created:   2026-10-16
-//  Updated:   2026-10-16
+//  Updated:   2027-01-01
 //  Developer: SiliconScope contributors
 //  Overview:  Shared disclosure presentation for compact Network and SSD metrics.
 //  Notes:     Keeps button keyboard/accessibility behavior; focus changes only the chevron/title tint.
@@ -9,12 +9,14 @@
 //
 import SwiftUI
 
+@available(iOS 17, *)
 struct CompactDisclosureStyle: DisclosureGroupStyle {
     func makeBody(configuration: Configuration) -> some View {
         CompactDisclosureBody(configuration: configuration)
     }
 }
 
+@available(iOS 17, *)
 private struct CompactDisclosureBody: View {
     let configuration: DisclosureGroupStyleConfiguration
     @FocusState private var keyboardFocused: Bool

@@ -10,182 +10,50 @@
 //             in the Sensors card. Combined cards split left/right with a Divider.
 //             allWarnings() adds context-aware banners (bandwidth-bound, GPU throttle)
 //             on top of the snapshot's own data-level warnings.
+//             Shared by the Mac app (this Mac, a recording, another Mac) and the iPad app (another Mac).
+//             What only the Mac app can do is handed in: menu-bar pins and hiding a card through the
+//             `cardControls` environment, benchmark, inspect and kill as closures. Without them the
+//             controls are not there.
 //             Any card can be hidden (DashboardCardVisibility, key "dashboard.hiddenCards");
 //             the monitor then stops measuring what only hidden cards read.
 //             Rows share the window's spare height (FillingRows): charts and lists grow with it.
 //
 import SwiftUI
-import AppKit
-import UniformTypeIdentifiers
-import SiliconScopeCore
-
-/// Reports the hosting window's on-screen visibility (occlusion + miniaturize). Two things hang
-/// off this, and they were added in that order:
-///
-/// 1. The dashboard stops re-rendering its live charts when it is not on screen.
-/// 2. The monitor stops SAMPLING what the hidden window was the only consumer of.
-///
-/// ⚠️ (2) is attached at the WINDOW root (SiliconScopeRootView), not here. The first version
-/// hung it off this dashboard, which the sidebar unmounts whenever Fleet or a remote machine is
-/// selected — and the selection survives the window closing. The monitor's flag then froze at
-/// whatever it last held: closing the window from the Fleet pane kept sampling everything, and a
-/// window hidden on This Mac and reopened on Fleet would have shown the Fleet overview's This Mac
-/// tile values carried forward from before it was hidden. Visibility is a property of the window.
-///
-/// ⚠️ The comment here used to say the data layer was ~0.6% CPU and the chart rendering
-/// "essentially the entire footprint". Re-measured on macOS 27.0 with a release build, that is no
-/// longer true: window open 7.1%, minimised 4.5%, closed 4.2% — the gating works, and what is
-/// left is almost entirely the samplers. Dropping the tick rate confirmed it (1.0 s → 4.2%,
-/// 4.0 s → 1.9%, so ~31 ms of CPU per full tick). Hence (2), which is the half of #13 that the
-/// first pass promised and did not deliver.
-struct WindowVisibilityObserver: NSViewRepresentable {
-    let onChange: (Bool) -> Void
-    func makeNSView(context: Context) -> NSView { NSView() }
-    func updateNSView(_ nsView: NSView, context: Context) {
-        // updateNSView runs on the main actor; by now the view is in a window (nil on the first
-        // call before insertion — attach() no-ops until a window exists, then latches once).
-        context.coordinator.attach(nsView.window, onChange)
-    }
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
-    // NSObject + selector observers (not closure blocks) so nothing non-Sendable is captured.
-    // @MainActor so it may read the window's main-actor state; window notifications post on main.
-    @MainActor final class Coordinator: NSObject {
-        private weak var window: NSWindow?
-        private var onChange: ((Bool) -> Void)?
-        func attach(_ window: NSWindow?, _ onChange: @escaping (Bool) -> Void) {
-            guard let window, self.window == nil else { return }
-            self.window = window
-            self.onChange = onChange
-            let nc = NotificationCenter.default
-            // Recompute on occlusion / (de)miniaturize, and on becoming key/main so a re-opened
-            // window (ordered back in) resumes live rendering.
-            for name in [NSWindow.didChangeOcclusionStateNotification,
-                         NSWindow.didMiniaturizeNotification,
-                         NSWindow.didDeminiaturizeNotification,
-                         NSWindow.didBecomeKeyNotification,
-                         NSWindow.didBecomeMainNotification] {
-                nc.addObserver(self, selector: #selector(report), name: name, object: window)
-            }
-            // A CLOSED (ordered-out) window does NOT post an occlusion change and its
-            // occlusionState stays `.visible`, so without this the dashboard keeps re-rendering
-            // full-rate to a hidden window (measured: ~685 Energy Impact with the window closed).
-            nc.addObserver(self, selector: #selector(reportHidden), name: NSWindow.willCloseNotification, object: window)
-            report()
-        }
-        @objc private func report() {
-            guard let w = window else { return }
-            // isVisible is false for a closed/ordered-out window (occlusionState alone is not enough).
-            onChange?(w.isVisible && w.occlusionState.contains(.visible) && !w.isMiniaturized)
-        }
-        // willClose fires before the window leaves screen (isVisible may still be true), so force hidden.
-        @objc private func reportHidden() { onChange?(false) }
-        deinit { NotificationCenter.default.removeObserver(self) }
-    }
-}
-
-// Hosts the dashboard: chooses the data source (live monitor or session replay), builds the
-// DashboardState in its body so @Observable / playhead changes re-render, and pins the matching
-// bottom bar (RecordBar live, ReplayBar in replay). Enters replay via ⌘O (notification) or a
-// dropped .ssrec; exits back to live from the ReplayBar. While the window is off-screen it shows
-// a frozen last frame and reads nothing from the monitor, so live updates stop re-rendering.
-struct DashboardContainer: View {
-    let monitor: SiliconScopeMonitor
-    @State private var replay: ReplayController?
-    @State private var loadError: String?
-    @State private var dashVisible = true        // false when the window is occluded or minimized
-    @State private var frozen: DashboardState?   // last live frame, shown (not re-rendered) while hidden
-    @AppStorage(DashboardCardVisibility.key) private var hiddenCards = ""
-
-    var body: some View {
-        content
-            .background(WindowVisibilityObserver { visible in
-                // Capture the last live frame as we go off-screen so the frozen branch has it.
-                if !visible && dashVisible { frozen = DashboardState(live: monitor) }
-                dashVisible = visible
-            })
-            .onReceive(NotificationCenter.default.publisher(for: .openSiliconScopeRecording)) { note in
-                if let url = note.userInfo?["url"] as? URL { open(url) }
-            }
-            .onDrop(of: [.fileURL], isTargeted: nil, perform: handleDrop)
-            // A card brought back must open on a fresh reading, not on a value carried forward
-            // from when it was hidden — the next tick widens demand to cover it.
-            .onChange(of: hiddenCards) { _, _ in monitor.wakeSamplingLoop() }
-            .alert("Couldn't open recording",
-                   isPresented: Binding(get: { loadError != nil }, set: { if !$0 { loadError = nil } })) {
-                Button("OK") { loadError = nil }
-            } message: { Text(loadError ?? "") }
-            .sheet(isPresented: Binding(get: { monitor.focusedPID != nil && replay == nil },
-                                        set: { if !$0 { monitor.endFocus() } })) {
-                InspectorView(monitor: monitor)
-            }
-    }
-
-    @ViewBuilder private var content: some View {
-        if let replay {
-            DashboardView(state: replay.state, onBenchmark: nil)
-                .safeAreaInset(edge: .bottom, spacing: Space.none) {
-                    ReplayBar(controller: replay, onExit: { self.replay = nil })
-                }
-        } else if dashVisible {
-            DashboardView(state: DashboardState(live: monitor),
-                          onBenchmark: { Task { await monitor.runBenchmark() } },
-                          onInspect: { monitor.focus($0.pid) })
-                .safeAreaInset(edge: .bottom, spacing: Space.none) { RecordBar(monitor: monitor) }
-        } else {
-            // Off-screen: render the frozen last frame, reading nothing from the monitor, so
-            // per-tick snapshot changes no longer trigger chart re-renders. (Recording keeps
-            // running in the monitor loop regardless; the menu bar stays live via its own sync.)
-            DashboardView(state: frozen ?? DashboardState(live: monitor), onBenchmark: nil)
-        }
-    }
-
-    private func open(_ url: URL) {
-        do { replay = ReplayController(recording: try SessionReader.load(url), sourceURL: url) }
-        catch { replay = nil; loadError = Self.message(for: error) }
-    }
-
-    private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
-        guard let p = providers.first(where: { $0.canLoadObject(ofClass: URL.self) }) else { return false }
-        _ = p.loadObject(ofClass: URL.self) { url, _ in
-            guard let url, url.pathExtension == "ssrec" else { return }
-            DispatchQueue.main.async { open(url) }
-        }
-        return true
-    }
-
-    private static func message(for error: Error) -> String {
-        switch error as? SessionReader.LoadError {
-        case .empty:                    return "The file is empty."
-        case .missingMeta:              return "Not a SiliconScope recording (missing header)."
-        case .noFrames:                 return "The recording has no frames."
-        case .unsupportedVersion(let v): return "Recorded by a newer SiliconScope (format v\(v))."
-        case nil:                       return error.localizedDescription
-        }
-    }
-}
+import SiliconScopeFleet
 
 /// Where the dashboard's data comes from: the local Mac (all cards) or a remote fleet agent
 /// (only the hardware cards a Mac agent sends — no network/disk/process/AI-runtime).
-enum DashboardMode { case local, remote }
+public enum DashboardMode { case local, remote }
 
-struct DashboardView: View {
+/// Ends a process, when the dashboard is allowed to: the process, and whether to force it.
+public typealias KillProcess = (_ process: ProcessRow, _ force: Bool) -> Void
+
+@available(iOS 17, *)
+public struct DashboardView: View {
     let state: DashboardState
-    var mode: DashboardMode = .local
-    var onBenchmark: (() -> Void)? = nil   // nil → replay: hides the benchmark control + process kill
-    var onInspect: ((ProcessRow) -> Void)? = nil   // nil → replay: process inspection disabled
+    let mode: DashboardMode
+    let onBenchmark: (() -> Void)?           // nil → replay or remote: no benchmark control
+    let onInspect: ((ProcessRow) -> Void)?   // nil → replay or remote: process inspection disabled
+    let onKill: KillProcess?                 // nil → replay (recorded PIDs are stale) or remote
+    let showsHeader: Bool                    // false → the app draws what it says above the page
     @State private var dismissedWarnings: Set<String> = []   // user-dismissed warnings (until the episode ends)
     @State private var shownWarnings: [SystemSnapshot.Warning] = []   // DEBOUNCED (lingering) set actually displayed
     @State private var warningClearTask: Task<Void, Never>? = nil     // pending "hide after linger" task
     @AppStorage("showWarningBanner") private var showWarningBanner = true   // #18: let sysmon users opt out of the banner
     @AppStorage(DashboardCardVisibility.key) private var hiddenCards = ""
 
+    public init(state: DashboardState, mode: DashboardMode = .local, onBenchmark: (() -> Void)? = nil,
+                onInspect: ((ProcessRow) -> Void)? = nil, onKill: KillProcess? = nil, showsHeader: Bool = true) {
+        self.state = state; self.mode = mode; self.showsHeader = showsHeader
+        self.onBenchmark = onBenchmark; self.onInspect = onInspect; self.onKill = onKill
+    }
+
     private var cards: DashboardCardVisibility { DashboardCardVisibility(storage: hiddenCards) }
 
     /// Whether a row has anything to show.
     private func shows(_ a: DashboardCard, _ b: DashboardCard) -> Bool { cards.isShown(a) || cards.isShown(b) }
 
-    var body: some View {
+    public var body: some View {
         let s = state
         let snapshot = s.snapshot
         let warnings = allWarnings(s)
@@ -195,7 +63,9 @@ struct DashboardView: View {
         GeometryReader { viewport in
             ScrollView {
                 FillingRows(viewportHeight: viewport.size.height - 2 * Space.card, spacing: Space.tight) {
-                    HeaderView(topology: s.topology, power: snapshot.power, battery: snapshot.battery)
+                    if showsHeader {
+                        HeaderView(topology: s.topology, power: snapshot.power, battery: snapshot.battery)
+                    }
 
                     // Every card can be hidden (Settings › Dashboard, or its header's context menu). A
                     // row keeps its pairing: when one card of a pair is hidden the other takes the full
@@ -224,7 +94,7 @@ struct DashboardView: View {
                                                    cpuThrottling: s.cpuThrottling, cpuClockDrop: s.cpuClockDropFraction,
                                                    gpuThrottling: s.gpuThrottling, gpuClockDrop: s.gpuClockDropFraction,
                                                    memoryRisk: s.memoryRisk, activity: s.activity,
-                                                   onInspect: nil, allowKill: false)
+                                                   onInspect: nil, onKill: nil)
                                         .hideable(.aiWorkload)
                                 }
                                 if cards.isShown(.accelerators) {
@@ -237,7 +107,7 @@ struct DashboardView: View {
                                         .hideable(.accelerators)
                                 }
                             }
-                            .growing(from: Layout.Row.graphed)
+                            .growing(from: Sizes.Row.graphed)
                             .fillsSpareHeight(2)
                         }
                         if shows(.cpu, .memoryBandwidth) {
@@ -255,7 +125,7 @@ struct DashboardView: View {
                                         .hideable(.memoryBandwidth)
                                 }
                             }
-                            .frame(minHeight: Layout.Row.dense, maxHeight: .infinity)
+                            .frame(minHeight: Sizes.Row.dense, maxHeight: .infinity)
                             .fillsSpareHeight(1)
                         }
                         // Network & Disk appears only when the agent sent throughput — an older agent
@@ -275,7 +145,7 @@ struct DashboardView: View {
                                         .hideable(.networkDisk)
                                 }
                             }
-                            .frame(minHeight: Layout.Row.sensorsNarrow, maxHeight: .infinity)
+                            .frame(minHeight: Sizes.Row.sensorsNarrow, maxHeight: .infinity)
                             .fillsSpareHeight(1)
                         }
                     } else {
@@ -299,7 +169,7 @@ struct DashboardView: View {
                                                memoryRisk: s.memoryRisk,
                                                activity: s.activity,
                                                onInspect: onInspect,
-                                               allowKill: onBenchmark != nil)
+                                               onKill: onKill)
                                     .hideable(.aiWorkload)
                             }
                             if cards.isShown(.aiRuntime) {
@@ -318,7 +188,7 @@ struct DashboardView: View {
                                     .hideable(.aiRuntime)
                             }
                         }
-                        .frame(minHeight: Layout.Row.aiCockpit)
+                        .frame(minHeight: Sizes.Row.aiCockpit)
                     }
 
                     if shows(.cpu, .accelerators) {
@@ -340,7 +210,7 @@ struct DashboardView: View {
                             }
                         }
                         // Not content-driven: the wells absorb content changes, so the card size stays put.
-                        .growing(from: Layout.Row.wells)
+                        .growing(from: Sizes.Row.wells)
                         .fillsSpareHeight(2)
                     }
 
@@ -366,7 +236,7 @@ struct DashboardView: View {
                         // text metrics and spill into the CPU card (#25, a re-run of #23). Growing to fit the
                         // content makes the overflow structurally impossible — same pattern as the row-1 pair.
                         // It takes the smallest share of spare height: only its charts can use it.
-                        .frame(minHeight: Layout.Row.dense, maxHeight: .infinity)
+                        .frame(minHeight: Sizes.Row.dense, maxHeight: .infinity)
                         .fillsSpareHeight(1)
                     }
 
@@ -378,7 +248,7 @@ struct DashboardView: View {
                                     .hideable(.sensors)
                             }
                             if cards.isShown(.processes) {
-                                ProcessCard(processes: snapshot.processes, allowKill: onBenchmark != nil, onInspect: onInspect,
+                                ProcessCard(processes: snapshot.processes, onKill: onKill, onInspect: onInspect,
                                             note: mode == .remote ? "top processes on that machine" : nil)
                                     .hideable(.processes)
                             }
@@ -386,7 +256,7 @@ struct DashboardView: View {
                         // An explicit resting height, not a bare minHeight: the Processes card scrolls its
                         // list INTERNALLY, and measured without one the whole list would expand and
                         // balloon the page.
-                        .growing(from: Layout.Row.scrolling)
+                        .growing(from: Sizes.Row.scrolling)
                         .fillsSpareHeight(2)
                     }
                     }
@@ -458,25 +328,27 @@ struct DashboardView: View {
     }
 }
 
-/// Gives a dashboard card its header's "Hide" item. Writes the stored set directly, so the change
-/// reaches every @AppStorage reader (this view, Settings, the container that wakes the monitor).
-private extension View {
-    func hideable(_ card: DashboardCard) -> some View {
-        environment(\.cardHideAction, CardHideAction {
-            DashboardCardVisibility.setShown(card, false, in: .standard)
-        })
+/// Gives a dashboard card its header's "Hide" item, where the app around it lets a card be hidden.
+private struct Hideable: ViewModifier {
+    let card: DashboardCard
+    @Environment(\.cardControls) private var controls
+
+    func body(content: Content) -> some View {
+        content.environment(\.cardHideAction, controls.map { controls in CardHideAction { controls.hide(card) } })
     }
+}
+
+private extension View {
+    func hideable(_ card: DashboardCard) -> some View { modifier(Hideable(card: card)) }
 }
 
 // MARK: - Header
 
+@available(iOS 17, *)
 private struct HeaderView: View {
     let topology: CPUTopology?
     let power: PowerSample
     let battery: BatteryInfo
-
-    // Menu-bar pin: derived from the item store, not a stored Bool (#27, §4.4).
-    @ObservedObject private var menuBarItems = MenuBarItemsModel.shared
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.card) {
@@ -489,6 +361,25 @@ private struct HeaderView: View {
                     .font(Theme.font(.body)).foregroundStyle(Theme.faint)
             }
             Spacer()
+            PowerAndBattery(power: power, battery: battery)
+        }
+        .padding(.horizontal, Space.tight)
+        .padding(.top, Space.hair)
+    }
+}
+
+/// What the machine draws and its battery, at the end of the header or of the iPad app's own.
+@available(iOS 17, *)
+public struct PowerAndBattery: View {
+    let power: PowerSample
+    let battery: BatteryInfo
+
+    @Environment(\.cardControls) private var controls
+
+    public init(power: PowerSample, battery: BatteryInfo) { self.power = power; self.battery = battery }
+
+    public var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.card) {
             // The SoC's watts where they are live; otherwise the whole Mac's, labelled "system" —
             // see PowerSample.headerFigure (#65).
             let figure = power.headerFigure
@@ -504,16 +395,15 @@ private struct HeaderView: View {
                     // The percentage needs its own sign: the square after it is the menu-bar pin,
                     // so without a battery glyph nothing on screen said what "80%" measured.
                     BatteryLabel(percent: battery.percent, isCharging: battery.isCharging)
-                    MenuBarPin(isOn: menuBarItems.pin(.battery))
+                    if let controls { MenuBarPin(isOn: controls.pin(.battery)) }
                 }
                 .help(battery.isCharging ? "Battery charge — charging" : "Battery charge")
             }
         }
-        .padding(.horizontal, Space.tight)
-        .padding(.top, Space.hair)
     }
 }
 
+@available(iOS 17, *)
 private struct WarningBanner: View {
     let warnings: [SystemSnapshot.Warning]
     var onDismiss: ((SystemSnapshot.Warning) -> Void)? = nil
@@ -557,6 +447,7 @@ private struct WarningBanner: View {
 /// Replaces the old repeated raw numbers (Mem BW / GPU %, already shown in their own cards) with
 /// three descriptive, colour-coded states (CPU / GPU-Media-ANE / Memory) built from existing verdicts.
 /// Keeps the AI-workload lens: the GPU line surfaces ANE / Media activity, not just a GPU percent.
+@available(iOS 17, *)
 private struct AIWorkloadCard: View {
     let snapshot: SystemSnapshot
     let bottleneck: Bottleneck
@@ -570,7 +461,7 @@ private struct AIWorkloadCard: View {
     /// a live sample made the GPU row alternate active/idle every tick around its busy line.
     let activity: EngineActivity
     var onInspect: ((ProcessRow) -> Void)? = nil   // tap the top process → focus it in the Inspector
-    var allowKill = false                           // false in replay — recorded PIDs are stale
+    let onKill: KillProcess?
     @State private var pendingKill: ProcessRow?
     @State private var pendingForce = false
 
@@ -581,8 +472,8 @@ private struct AIWorkloadCard: View {
     // to prevent — and per-subsystem colour says more, not less.
     private var cpuActiveColor: Color { Palette.pCPU.color }
     private var gpuActiveColor: Color { Palette.gpu.color }
-    private var aneColor: Color    { MetricPalette.aneC }    // purple — ANE
-    private var mediaColor: Color  { MetricPalette.mediaC }  // orange — media engine
+    private var aneColor: Color    { Palette.ane.color }    // purple — ANE
+    private var mediaColor: Color  { Palette.flowOut.color }  // orange — media engine
 
     private var topProcess: ProcessRow? { snapshot.processes.max(by: { $0.cpuPercent < $1.cpuPercent }) }
 
@@ -681,7 +572,7 @@ private struct AIWorkloadCard: View {
             VStack(alignment: .leading, spacing: Space.hair) {
                 // Headline: what the workload IS (semantic), above the per-engine breakdown.
                 HStack(spacing: Space.card) {
-                    Circle().fill(aiVerdict.0).frame(width: Layout.Dot.verdict, height: Layout.Dot.verdict)
+                    Circle().fill(aiVerdict.0).frame(width: Sizes.Dot.verdict, height: Sizes.Dot.verdict)
                     Text(aiVerdict.1)
                         .font(Theme.font(.emphasis, .strong))
                         .foregroundStyle(aiVerdict.0)
@@ -701,9 +592,7 @@ private struct AIWorkloadCard: View {
             titleVisibility: .visible
         ) {
             Button(pendingForce ? "Force Kill" : "Kill", role: .destructive) {
-                if let p = pendingKill {
-                    if pendingForce { ProcessControl.forceKill(pid: p.pid) } else { ProcessControl.terminate(pid: p.pid) }
-                }
+                if let p = pendingKill { onKill?(p, pendingForce) }
                 pendingKill = nil
             }
             Button("Cancel", role: .cancel) { pendingKill = nil }
@@ -716,8 +605,8 @@ private struct AIWorkloadCard: View {
         HStack(spacing: Space.card) {
             Text("CPU")
                 .font(Theme.font(.detail, .strong))
-                .foregroundStyle(Theme.faint).frame(width: Layout.Column.stateLabel, alignment: .leading)
-            Circle().fill(cpuState.0).frame(width: Layout.Dot.status, height: Layout.Dot.status)
+                .foregroundStyle(Theme.faint).frame(width: Sizes.Column.stateLabel, alignment: .leading)
+            Circle().fill(cpuState.0).frame(width: Sizes.Dot.status, height: Sizes.Dot.status)
             Text(cpuState.1)
                 .font(Theme.font(.emphasis, .strong))
                 .foregroundStyle(cpuState.0).lineLimit(1).minimumScaleFactor(0.8)
@@ -731,7 +620,7 @@ private struct AIWorkloadCard: View {
                     .onTapGesture { onInspect?(top) }
                     .contextMenu {
                         if onInspect != nil { Button("Inspect \(top.name)") { onInspect?(top) } }
-                        if allowKill {
+                        if onKill != nil {
                             Button("Kill \(top.name)") { pendingKill = top; pendingForce = false }
                             Button("Force Kill \(top.name)", role: .destructive) { pendingKill = top; pendingForce = true }
                         }
@@ -746,8 +635,8 @@ private struct AIWorkloadCard: View {
             Text(label)
                 .font(Theme.font(.detail, .strong))
                 .foregroundStyle(Theme.faint)
-                .frame(width: Layout.Column.stateLabel, alignment: .leading)
-            Circle().fill(s.0).frame(width: Layout.Dot.status, height: Layout.Dot.status)
+                .frame(width: Sizes.Column.stateLabel, alignment: .leading)
+            Circle().fill(s.0).frame(width: Sizes.Dot.status, height: Sizes.Dot.status)
             Text(s.1)
                 .font(Theme.font(.emphasis, .strong))
                 .foregroundStyle(s.0)
@@ -765,6 +654,7 @@ private struct AIWorkloadCard: View {
 
 /// Composes runtime detection (①) and the memory budget (②) under the hero. The ③
 /// model/tokens-per-sec lines arrive with the opt-in runtime API.
+@available(iOS 17, *)
 private struct AIRuntimeCard: View {
     let runtime: AIRuntimeSample
     let api: RuntimeAPISample
@@ -947,17 +837,17 @@ private struct AIRuntimeCard: View {
 
 // MARK: - Compute cards
 
+@available(iOS 17, *)
 private struct CPUCard: View {
     let cpu: CPUSample
     let topology: CPUTopology?
     let eHistory: [Double]
     let pHistory: [Double]
     let throttling: Bool             // cpuThrottling: P-cluster held below its DVFS ceiling under thermal pressure
-    // Menu-bar pin: derived from the item store, not a stored Bool (#27, §4.4).
-    @ObservedObject private var menuBarItems = MenuBarItemsModel.shared
+    @Environment(\.cardControls) private var controls
 
-    private let eColor = Color(nsColor: MetricPalette.eCPU)   // amber
-    private let pColor = Color(nsColor: MetricPalette.pCPU)   // blue
+    private let eColor = Palette.eCPU.color   // amber
+    private let pColor = Palette.pCPU.color   // blue
     private let alertColor = Palette.State.critical.color
 
     private var pMaxMHz: Double { topology?.pFreqsMHz.max() ?? 0 }
@@ -966,7 +856,7 @@ private struct CPUCard: View {
         // When the P-cluster is thermally throttled: a red card border (consistent with the GPU card's
         // throttle treatment) flags it, and a dim "P ceiling" line states the fact — clock vs the chip's
         // DVFS ceiling. Border = salience, line = the instrument reading.
-        Card(title: "CPU", menuBarPin: menuBarItems.pin(.cpu), alert: throttling ? alertColor : nil) {
+        Card(title: "CPU", menuBarPin: controls?.pin(.cpu), alert: throttling ? alertColor : nil) {
             // No meter rows: each cluster's well carries its reading in its label strip, and its
             // newest bar is the meter. The P-ceiling row stays — a different reading (clock vs the
             // chip's top DVFS step) that appears only while throttled.
@@ -987,6 +877,7 @@ private struct CPUCard: View {
     }
 }
 
+@available(iOS 17, *)
 private struct AcceleratorCard: View {
     let gpu: GPUSample
     let power: PowerSample
@@ -1001,18 +892,17 @@ private struct AcceleratorCard: View {
     let aneHistory: [Double]
     let aneActiveHistory: [Double]
     let throttling: Bool                            // #18: red card border while the GPU is thermally throttled
-    // Menu-bar pin: derived from the item store, not a stored Bool (#27, §4.4).
-    @ObservedObject private var menuBarItems = MenuBarItemsModel.shared
+    @Environment(\.cardControls) private var controls
 
-    private let gpuColor = MetricPalette.gpuC       // green
-    private let memColor = MetricPalette.gpuMemC    // sky cyan — GPU memory
-    private let mediaColor = MetricPalette.mediaC   // orange
-    private let aneColor = MetricPalette.aneC       // purple
+    private let gpuColor = Palette.gpu.color       // green
+    private let memColor = Palette.vram.color    // sky cyan — GPU memory
+    private let mediaColor = Palette.flowOut.color   // orange
+    private let aneColor = Palette.ane.color       // purple
 
     var body: some View {
         // One well per engine, the reading in each well's label strip. GPU takes the full width
         // (its line carries load, watts and clock); the three narrower engines share the row below.
-        Card(title: "GPU / Media / Neural Engine", menuBarPin: menuBarItems.pin(.gpu),
+        Card(title: "GPU / Media / Neural Engine", menuBarPin: controls?.pin(.gpu),
              alert: throttling ? Palette.State.critical.color : nil) {
             EmptyView()
         } graph: {
@@ -1046,14 +936,14 @@ private struct AcceleratorCard: View {
 
 // MARK: - Memory & Bandwidth (split)
 
+@available(iOS 17, *)
 private struct MemoryBandwidthCard: View {
     let memory: MemorySample
     let bandwidth: BandwidthSample
     let bandwidthPeak: Double
     let memHistory: [Double]
     let bwHistory: [Double]
-    // Menu-bar pin: derived from the item store, not a stored Bool (#27, §4.4).
-    @ObservedObject private var menuBarItems = MenuBarItemsModel.shared
+    @Environment(\.cardControls) private var controls
 
     /// Identity colour of the bandwidth series — shared by the "Total" bar and the "BW" trace so
     /// the two readings of the same metric are recognisably one thing.
@@ -1082,7 +972,7 @@ private struct MemoryBandwidthCard: View {
 
     private var memorySection: some View {
         VStack(alignment: .leading, spacing: Space.hair) {
-            SubLabel("Memory", menuBarPin: menuBarItems.pin(.memory))
+            SubLabel("Memory", menuBarPin: controls?.pin(.memory))
             HStack {
                 // The card's single headline: one focal reading per card, so the eye has a place
                 // to land before the legend rows (§5.2). Cards without one primary number keep
@@ -1115,7 +1005,7 @@ private struct MemoryBandwidthCard: View {
                     Capsule().fill(memory.pressure.color)
                         .frame(width: max(2, geo.size.width * min(1, memory.pressurePercent / 100)))
                 }
-            }.frame(height: Layout.Meter.strip)
+            }.frame(height: Sizes.Meter.strip)
             KV(key: "App Memory", value: String(format: "%.1f GB", memory.appMemoryGB))
             KV(key: "Cached", value: String(format: "%.1f GB", memory.cachedFilesGB))
             KV(key: "Swap", value: String(format: "%.1f GB", memory.swapUsedGB))
@@ -1155,11 +1045,11 @@ private struct MemoryBandwidthCard: View {
             VStack(alignment: .leading, spacing: Space.card) {
                 WellChart(values: bwHistory, color: Self.bandwidthColor, label: "BW",
                           ceiling: max(bandwidthPeak, 1))
-                    .growing(from: Layout.Meter.wellCompact)
+                    .growing(from: Sizes.Meter.wellCompact)
                 WellChart(values: memHistory, color: Self.memoryTrendColor, label: "Mem",
                           value: String(format: "%.0f%%", memory.usedPercent),
                           ceiling: max(memory.totalGB, 1))
-                    .growing(from: Layout.Meter.wellCompact)
+                    .growing(from: Sizes.Meter.wellCompact)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -1168,6 +1058,7 @@ private struct MemoryBandwidthCard: View {
 
 // MARK: - Network & Disk (split)
 
+@available(iOS 17, *)
 private struct NetworkDiskCard: View {
     let network: NetworkSample
     let disk: DiskSample
@@ -1176,8 +1067,7 @@ private struct NetworkDiskCard: View {
     let readHistory: [Double]
     let writeHistory: [Double]
 
-    // Menu-bar pin: derived from the item store, not a stored Bool (#27, §4.4).
-    @ObservedObject private var menuBarItems = MenuBarItemsModel.shared
+    @Environment(\.cardControls) private var controls
     private let downColor = Palette.flowIn.color
     private let upColor = Palette.flowOut.color
 
@@ -1193,7 +1083,7 @@ private struct NetworkDiskCard: View {
                     MirroredWellChart(up: upHistory, down: downHistory, upColor: upColor, downColor: downColor),
                     MirroredWellChart(up: writeHistory, down: readHistory, upColor: upColor, downColor: downColor)
                 )
-                .growing(from: Layout.Meter.mirrored)
+                .growing(from: Sizes.Meter.mirrored)
             }
             // One rule down both rows. A Divider is vertical only inside an HStack.
             .overlay { HStack { Divider().overlay(Theme.border) } }
@@ -1202,7 +1092,7 @@ private struct NetworkDiskCard: View {
 
     /// Two equal columns, with room for the rule between them.
     private func columns(_ left: some View, _ right: some View) -> some View {
-        HStack(alignment: .top, spacing: 2 * Space.card + Layout.hairline) {
+        HStack(alignment: .top, spacing: 2 * Space.card + Sizes.hairline) {
             left.frame(maxWidth: .infinity, alignment: .leading)
             right.frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -1210,7 +1100,7 @@ private struct NetworkDiskCard: View {
 
     private var networkReadings: some View {
         VStack(alignment: .leading, spacing: Space.hair) {
-            SubLabel("Network", menuBarPin: menuBarItems.pin(.network))
+            SubLabel("Network", menuBarPin: controls?.pin(.network))
             KV(key: "↓ Download", value: formatRate(network.downloadBytesPerSec), valueColor: downColor)
             KV(key: "↑ Upload", value: formatRate(network.uploadBytesPerSec), valueColor: upColor)
             NetworkAddressesView(network: network)
@@ -1219,7 +1109,7 @@ private struct NetworkDiskCard: View {
 
     private var diskReadings: some View {
         VStack(alignment: .leading, spacing: Space.hair) {
-            SubLabel("Disk", menuBarPin: menuBarItems.pin(.disk))
+            SubLabel("Disk", menuBarPin: controls?.pin(.disk))
             KV(key: "Read", value: formatRate(disk.readBytesPerSec), valueColor: downColor)
             KV(key: "Write", value: formatRate(disk.writeBytesPerSec), valueColor: upColor)
             // State, deliberately: a disk has no identity colour and "how full" IS the reading.
@@ -1249,6 +1139,7 @@ private struct SubLabel: View {
 
 // MARK: - Sensors (fans/pressure + accordion)
 
+@available(iOS 17, *)
 private struct SensorsCard: View {
     let temperature: TemperatureSample
     let thermal: ThermalSample
@@ -1261,11 +1152,10 @@ private struct SensorsCard: View {
     /// Opened groups. Held here, not in each row: the rows are built twice below (fitting and
     /// scrolling), and a row's own @State would be two states, one per copy.
     @State private var expanded: Set<SensorCategory> = []
-    // Menu-bar pin: derived from the item store, not a stored Bool (#27, §4.4).
-    @ObservedObject private var menuBarItems = MenuBarItemsModel.shared
+    @Environment(\.cardControls) private var controls
 
     var body: some View {
-        Card(title: "Sensors", menuBarPin: menuBarItems.pin(.sensors)) {
+        Card(title: "Sensors", menuBarPin: controls?.pin(.sensors)) {
             VStack(alignment: .leading, spacing: Space.tight) {
                 HStack(spacing: Space.page) {
                     HStack(spacing: Space.row) {
@@ -1321,6 +1211,7 @@ private struct SensorsCard: View {
     }
 }
 
+@available(iOS 17, *)
 private struct SensorGroupRow: View {
     let group: SensorGroup
     let fahrenheit: Bool
@@ -1342,7 +1233,7 @@ private struct SensorGroupRow: View {
                     // Matches this group's line in the well below.
                     RoundedRectangle(cornerRadius: Radius.swatch)
                         .fill(group.category.color)
-                        .frame(width: Layout.Dot.swatch, height: Layout.Dot.swatch)
+                        .frame(width: Sizes.Dot.swatch, height: Sizes.Dot.swatch)
                     Text(group.category.rawValue)
                         .font(Theme.font(.body, .strong)).foregroundStyle(Theme.text)
                     Text("(\(group.count))").font(Theme.font(.detail)).foregroundStyle(Theme.faint)
@@ -1366,7 +1257,7 @@ private struct SensorGroupRow: View {
             // their place while the history fills.
             WellChart(values: history.map { $0.scaledToCeiling(Theme.hotCelsius) },
                       color: group.category.color)
-                .frame(minHeight: Layout.Meter.wellLeast, maxHeight: .infinity)
+                .frame(minHeight: Sizes.Meter.wellLeast, maxHeight: .infinity)
                 .padding(.top, Space.hair)
 
             if expanded {
@@ -1392,9 +1283,10 @@ private struct SensorGroupRow: View {
 
 // MARK: - Processes (interactive)
 
+@available(iOS 17, *)
 private struct ProcessCard: View {
     let processes: [ProcessRow]
-    var allowKill = true            // false during replay — recorded PIDs are stale (would kill live)
+    let onKill: KillProcess?
     var onInspect: ((ProcessRow) -> Void)? = nil   // tap / "Inspect" → focus this process
     /// Says what the list is when it is not the whole table — a remote machine sends only its
     /// busiest and largest processes (#56), and a filter that finds nothing there has not proven the
@@ -1475,10 +1367,10 @@ private struct ProcessCard: View {
                 .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: Radius.control))
 
                 HStack {
-                    Text("PID").frame(width: Layout.Column.processPID, alignment: .leading)
+                    Text("PID").frame(width: Sizes.Column.processPID, alignment: .leading)
                         .foregroundStyle(Theme.faint)
-                    header("CPU%", .cpu).frame(width: Layout.Column.processCPU, alignment: .trailing)
-                    header("MEMORY", .memory).frame(width: Layout.Column.processMemory, alignment: .trailing)
+                    header("CPU%", .cpu).frame(width: Sizes.Column.processCPU, alignment: .trailing)
+                    header("MEMORY", .memory).frame(width: Sizes.Column.processMemory, alignment: .trailing)
                         .help(groupByApp
                               ? "An app's memory is the sum of its processes' resident sizes. Pages they share count once per process, so the total reads high."
                               : "Resident size.")
@@ -1506,10 +1398,7 @@ private struct ProcessCard: View {
             titleVisibility: .visible
         ) {
             Button(pendingForce ? "Force Kill" : "Kill", role: .destructive) {
-                if let process = pendingKill {
-                    if pendingForce { ProcessControl.forceKill(pid: process.pid) }
-                    else { ProcessControl.terminate(pid: process.pid) }
-                }
+                if let process = pendingKill { onKill?(process, pendingForce) }
                 pendingKill = nil
             }
             Button("Cancel", role: .cancel) { pendingKill = nil }
@@ -1523,13 +1412,13 @@ private struct ProcessCard: View {
             // single PID; it shows how many processes it holds instead, beside the name.
             Text(verbatim: row.process.map { String($0.pid) } ?? "")
                 .font(Theme.font(.caption)).monospacedDigit()
-                .frame(width: Layout.Column.processPID, alignment: .leading).foregroundStyle(Theme.faint)
+                .frame(width: Sizes.Column.processPID, alignment: .leading).foregroundStyle(Theme.faint)
                 .textSelection(.enabled)
             Text(String(format: "%.1f", row.cpuPercent))
-                .frame(width: Layout.Column.processCPU, alignment: .trailing)
+                .frame(width: Sizes.Column.processCPU, alignment: .trailing)
                 .foregroundStyle(Theme.heat(min(1, row.cpuPercent / 100)))
             Text(formatProcessMemory(row.memoryBytes))
-                .frame(width: Layout.Column.processMemory, alignment: .trailing).foregroundStyle(Theme.dim)
+                .frame(width: Sizes.Column.processMemory, alignment: .trailing).foregroundStyle(Theme.dim)
             HStack(spacing: Space.row) {
                 Text(row.name).lineLimit(1).truncationMode(.tail)
                 if !row.members.isEmpty {
@@ -1542,7 +1431,7 @@ private struct ProcessCard: View {
             // discoverable without cluttering the table. Only a lone process: quitting an app
             // means ending several processes, which this table does not do in one click.
             Group {
-                if allowKill, let process = row.process, hoveredID == row.id {
+                if onKill != nil, let process = row.process, hoveredID == row.id {
                     Button { pendingKill = process; pendingForce = false } label: {
                         Image(systemName: "xmark.circle.fill").font(.system(size: Icon.large))
                             .foregroundStyle(Palette.State.critical.color)
@@ -1551,7 +1440,7 @@ private struct ProcessCard: View {
                     .help("Kill \(process.name)")
                 }
             }
-            .frame(width: Layout.Control.chevronWidth)
+            .frame(width: Sizes.Control.chevronWidth)
         }
         .font(Theme.font(.body))
         .contentShape(Rectangle())
@@ -1565,7 +1454,7 @@ private struct ProcessCard: View {
                 if let onInspect {
                     Button("Inspect \(process.name)") { onInspect(process) }
                 }
-                if allowKill {
+                if onKill != nil {
                     Button("Kill \(process.name)") { pendingKill = process; pendingForce = false }
                     Button("Force Kill \(process.name)", role: .destructive) {
                         pendingKill = process; pendingForce = true
@@ -1603,6 +1492,7 @@ private struct ProcessCard: View {
 /// this Mac can reach, while this is the last prediction some other machine happened to finish.
 /// The age carries that difference, so it is never omitted and it dims once the number stops
 /// describing the present.
+@available(iOS 17, *)
 private struct RemoteGenerationStrip: View {
     let rate: FleetTokenRate
 

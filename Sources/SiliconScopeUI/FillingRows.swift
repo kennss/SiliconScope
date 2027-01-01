@@ -1,7 +1,7 @@
 //
 //  File:      FillingRows.swift
 //  Created:   2026-12-22
-//  Updated:   2026-12-22
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  A vertical stack that hands the height left over in its viewport to the rows that can
 //             use it, so a tall window grows the charts and the process list instead of leaving a
@@ -14,17 +14,22 @@
 //
 import SwiftUI
 
-struct FillingRows: SwiftUI.Layout {   // qualified: the app has its own `Layout` token enum
+@available(iOS 16, *)
+public struct FillingRows: SwiftUI.Layout {   // qualified: the Mac app has its own `Layout` token enum
     let viewportHeight: CGFloat
     let spacing: CGFloat
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    public init(viewportHeight: CGFloat, spacing: CGFloat) {
+        self.viewportHeight = viewportHeight; self.spacing = spacing
+    }
+
+    public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
         let heights = rowHeights(width: width, subviews: subviews).map(\.height)
         return CGSize(width: width, height: heights.reduce(0, +) + gaps(subviews.count))
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var y = bounds.minY
         for (row, size) in zip(subviews, rowHeights(width: bounds.width, subviews: subviews)) {
             // A row that got no surplus is proposed no height, which is what a VStack in a
@@ -50,11 +55,13 @@ struct FillingRows: SwiftUI.Layout {   // qualified: the app has its own `Layout
     }
 }
 
+@available(iOS 16, *)
 private struct SpareHeightWeight: LayoutValueKey {
     static let defaultValue: CGFloat = 0
 }
 
-extension View {
+@available(iOS 16, *)
+public extension View {
     /// This row's share of the height `FillingRows` has left over, relative to the other rows'.
     func fillsSpareHeight(_ weight: CGFloat) -> some View {
         layoutValue(key: SpareHeightWeight.self, value: weight)

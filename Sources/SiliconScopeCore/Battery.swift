@@ -1,7 +1,7 @@
 //
 //  File:      Battery.swift
 //  Created:   2026-06-08
-//  Updated:   2026-08-10
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Battery charge/charging state (IOPowerSources) plus health/cycles/condition
 //             read sudolessly from the AppleSmartBattery IORegistry entry. Stateless.
@@ -13,30 +13,6 @@
 import Foundation
 import IOKit
 import IOKit.ps
-
-public struct BatteryInfo: Sendable, Equatable, Codable {
-    public var hasBattery: Bool = false
-    public var percent: Double = 0
-    public var isCharging: Bool = false     // actively charging
-    public var isPluggedIn: Bool = false    // on AC power
-    public var isCharged: Bool = false      // full and on AC
-    public var cycleCount: Int = 0
-    public var healthPercent: Double = 0    // max / design capacity
-    public var maxCapacity: Int = 0         // mAh (current full-charge capacity)
-    public var designCapacity: Int = 0      // mAh (factory)
-    public var condition: String = ""       // "Normal" / "Service Recommended"
-
-    public init() {}
-
-    /// One-word charge state for display ("Charging" / "Not Charging" / "On Battery").
-    public var stateLabel: String {
-        if !hasBattery { return "No Battery" }
-        if isCharged { return "Charged" }
-        if isCharging { return "Charging" }
-        if isPluggedIn { return "Not Charging" }
-        return "On Battery"
-    }
-}
 
 public final class BatterySampler {
     // Health/cycle-count needs a full AppleSmartBattery property copy (service match + a dict

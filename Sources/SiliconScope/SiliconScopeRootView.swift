@@ -184,8 +184,7 @@ struct SiliconScopeRootView: View {
     }
 }
 
-/// One remote machine in the Devices sidebar: status dot, hostname, lock state, and a one-line
-/// metric summary. Right-click to forget the pairing.
+/// One remote machine in the Devices sidebar (MachineRow), with what can be done to it on a right-click.
 private struct DeviceSidebarRow: View {
     let entry: FleetEntry
     let onUnpair: (String) -> Void
@@ -194,70 +193,20 @@ private struct DeviceSidebarRow: View {
     let onShowCode: (PairingLink) -> Void
 
     var body: some View {
-        HStack(spacing: Space.row) {
-            Circle().fill(entry.status.color).frame(width: Layout.Dot.status, height: Layout.Dot.status)
-            VStack(alignment: .leading, spacing: Space.hair) {
-                HStack(spacing: Space.tight) {
-                    Text(entry.displayName)
-                        .font(Theme.font(.body)).lineLimit(1)
-                    Image(systemName: needsPairing ? "lock.slash" : "lock.fill")
-                        .font(.system(size: Icon.small))
-                        .foregroundStyle(needsPairing ? .orange : .secondary)
+        MachineRow(entry: entry)
+            .help(entry.problemText() ?? "")   // the row has room for a few words of it
+            .contextMenu {
+                // Naming is a viewer-side label only — it writes a nickname keyed by the pairing key,
+                // never the key itself, so the token and the pinned certificate survive it (#55).
+                Button("Rename…") { onRename() }
+                if let link = entry.pairingLink { Button("Show QR Code") { onShowCode(link) } }
+                Divider()
+                if entry.status != .pairingRequired {
+                    Button("Forget pairing", role: .destructive) { onUnpair(entry.pairingKey) }
                 }
-                Text(subtitle).font(Theme.font(.caption)).foregroundStyle(.secondary).lineLimit(1)
+                // A machine found on the LAN keeps advertising itself, so removing one also records
+                // "don't list this one", and the sidebar offers it back (FleetHiddenStore).
+                Button("Remove machine", role: .destructive) { onRemove() }
             }
-            Spacer(minLength: 0)
-        }
-        .contentShape(Rectangle())
-        .padding(.vertical, Space.hair)
-        .help(entry.problemText() ?? "")   // the row has room for a few words of it
-        .contextMenu {
-            // Naming is a viewer-side label only — it writes a nickname keyed by the pairing key,
-            // never the key itself, so the token and the pinned certificate survive it (#55).
-            Button("Rename…") { onRename() }
-            if let link = entry.pairingLink { Button("Show QR Code") { onShowCode(link) } }
-            Divider()
-            if !needsPairing {
-                Button("Forget pairing", role: .destructive) { onUnpair(entry.pairingKey) }
-            }
-            // A machine found on the LAN keeps advertising itself, so removing one also records
-            // "don't list this one", and the sidebar offers it back (FleetHiddenStore).
-            Button("Remove machine", role: .destructive) { onRemove() }
-        }
     }
-
-    /// One line per machine, so the sidebar answers "what is this box doing" without a click.
-    ///
-    /// The decode rate goes FIRST when it is fresh: on a box that serves models, "is it generating,
-    /// and how fast" is the question, and GPU% answers it poorly — a 0.6B model can hold 260 tok/s
-    /// while the GPU counter reads single digits. A stale rate is dropped rather than shown here;
-    /// this row has no space for the age that would keep it honest, and the detail view carries
-    /// both together.
-    private var subtitle: String {
-        guard let m = entry.metrics else {
-            switch entry.status {
-            case .pairingRequired:    return "pairing required"
-            case .certificateChanged: return "certificate changed"
-            case .noResponse:         return entry.lastSeenText().map { "last seen \($0)" } ?? "no response"
-            case .connecting, .live:  return "connecting…"
-            }
-        }
-        var parts: [String] = []
-        if let r = m.llm?.rate, r.age < 120 {
-            parts.append(String(format: "%.0f tok/s", r.tokensPerSec))
-        }
-        if m.gpus.count > 1 {
-            // Every card's load, in order; power would make the row too long to read.
-            parts.append("GPU " + m.gpus.map { "\(Int($0.utilizationPercent))%" }.joined(separator: " / "))
-        } else if let g = m.gpus.first {
-            // Watts the machine can't vouch for are left out, not printed as 0 (FleetReadout).
-            parts.append(["GPU \(FleetReadout.percent(g.utilizationPercent))", FleetReadout.gpuWatts(g, apple: m.apple)]
-                .compactMap { $0 }.joined(separator: " · "))
-        } else {
-            parts.append("CPU \(FleetReadout.percent(m.cpu.usagePercent))")
-        }
-        return parts.joined(separator: "  ·  ")
-    }
-
-    private var needsPairing: Bool { entry.status == .pairingRequired }
 }

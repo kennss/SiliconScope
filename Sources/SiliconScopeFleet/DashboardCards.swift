@@ -1,7 +1,7 @@
 //
 //  File:      DashboardCards.swift
 //  Created:   2026-11-20
-//  Updated:   2026-11-20
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  The dashboard's cards as data: which ones exist, which the user has hidden, and
 //             what the dashboard therefore needs measured. Lives in Core (no UI) so the hidden

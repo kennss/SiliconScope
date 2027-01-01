@@ -1,22 +1,27 @@
 //
 //  File:      NetworkAddressesView.swift
 //  Created:   2026-10-15
-//  Updated:   2026-11-20
+//  Updated:   2027-01-01
 //  Developer: SiliconScope contributors
 //  Overview:  Snapshot interface rows with compact local addresses and expandable full details.
 //  Notes:     Never samples live interfaces from a view, including during replay.
 //
 import SwiftUI
-import SiliconScopeCore
+import SiliconScopeFleet
 
-struct NetworkAddressesView: View {
+@available(iOS 17, *)
+public struct NetworkAddressesView: View {
     let network: NetworkSample
-    private var interfaces: [InterfaceStat] { Array(network.interfaces.prefix(NetworkSampler.maxInterfaceRows)) }
+
+    public init(network: NetworkSample) { self.network = network }
+
+    private var interfaces: [InterfaceStat] { Array(network.interfaces.prefix(NetworkSample.maxInterfaceRows)) }
     private var otherAddresses: [NetworkAddress] {
         let shown = Set(interfaces.map(\.bsdName))
         return (network.localAddresses ?? []).filter { !shown.contains($0.interface) }
     }
-    var body: some View {
+
+    public var body: some View {
         VStack(alignment: .leading, spacing: Space.hair) {
             ForEach(interfaces) { iface in
                 DisclosureGroup {

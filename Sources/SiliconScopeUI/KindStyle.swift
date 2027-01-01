@@ -122,3 +122,36 @@ public struct BatteryLabel: View {
         }
     }
 }
+
+public extension Bottleneck {
+    /// UI accent for each verdict: neutral when fine, amber/green for the workload
+    /// profiles, red for the two problem states. Kept out of SiliconScopeFleet (no SwiftUI there).
+    var color: Color {
+        switch self {
+        case .idle:             return Theme.faint
+        case .gpuActive:        return Theme.accent
+        case .computeBound:     return Theme.heat(0.4)   // GPU well-utilized — healthy
+        case .bandwidthBound:   return Theme.heat(0.7)   // a known limiter, expected
+        case .thermalThrottled: return Theme.heat(1)
+        case .memoryPressured:  return Theme.heat(1)
+        }
+    }
+}
+
+public extension MemoryBudget.Risk {
+    /// UI accent: neutral when OK, amber when tight, red while swapping.
+    var color: Color {
+        switch self {
+        case .ok:       return Theme.dim
+        case .tight:    return Theme.heat(0.7)
+        case .swapping: return Theme.heat(1)
+        }
+    }
+    var label: String {
+        switch self {
+        case .ok:       return "OK"
+        case .tight:    return "tight"
+        case .swapping: return "swapping"
+        }
+    }
+}

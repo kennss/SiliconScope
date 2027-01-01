@@ -1,7 +1,7 @@
 //
 //  File:      Bottleneck.swift
 //  Created:   2026-06-12
-//  Updated:   2026-11-22
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  The AI-workload bottleneck classifier (hero feature). Given a snapshot,
 //             the unified-memory-bandwidth ceiling, and whether the GPU is throttling,

@@ -1,7 +1,7 @@
 //
 //  File:      MemoryBudget.swift
 //  Created:   2026-06-14
-//  Updated:   2026-11-20
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Predictive unified-memory budget for local-AI users. Pure derivation from
 //             a MemorySample (no syscalls): two honest "what fits" figures and a static

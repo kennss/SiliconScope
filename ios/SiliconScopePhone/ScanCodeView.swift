@@ -8,6 +8,7 @@
 //             screen. Another QR code than a pairing link is said to be one, and scanning goes on.
 //
 @preconcurrency import AVFoundation   // AVCaptureSession may be started on any queue but isn't marked Sendable
+import Combine
 import SwiftUI
 import SiliconScopeFleet
 import SiliconScopeUI
@@ -18,6 +19,7 @@ struct ScanCodeView: View {
     private enum Camera { case asking, ready, refused, missing }
     @State private var camera = Camera.asking
     @State private var sawOtherCode = false
+    @State private var interruption: String?
 
     var body: some View {
         Group {
@@ -38,12 +40,25 @@ struct ScanCodeView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.bg.ignoresSafeArea())
         .task { await openCamera() }
+        .onReceive(Self.notices(AVCaptureSession.wasInterruptedNotification)) { notice in
+            let reason = (notice.userInfo?[AVCaptureSessionInterruptionReasonKey] as? Int)
+                .flatMap(AVCaptureSession.InterruptionReason.init)
+            interruption = reason == .videoDeviceNotAvailableWithMultipleForegroundApps
+                ? "iPadOS gives the camera only to an app that fills the screen. Make this window full screen to scan."
+                : "The camera isn't available right now."
+        }
+        .onReceive(Self.notices(AVCaptureSession.interruptionEndedNotification)) { _ in interruption = nil }
+    }
+
+    /// The only capture session in the app is this screen's.
+    private static func notices(_ name: Notification.Name) -> some Publisher<Notification, Never> {
+        NotificationCenter.default.publisher(for: name).receive(on: DispatchQueue.main)
     }
 
     private var hint: some View {
-        Text(sawOtherCode
+        Text(interruption ?? (sawOtherCode
              ? "That code isn't a pairing link."
-             : "Point the camera at the QR code SiliconScope shows on the Mac.")
+             : "Point the camera at the QR code SiliconScope shows on the Mac."))
             .font(.subheadline).foregroundColor(Theme.text)
             .multilineTextAlignment(.center)
             .padding(Space.card)
@@ -102,6 +117,10 @@ private final class CodeReaderView: UIView, AVCaptureMetadataOutputObjectsDelega
         session.addOutput(output)
         output.setMetadataObjectsDelegate(self, queue: .main)
         output.metadataObjectTypes = [.qr]
+        // An iPad app in a window of its own loses the camera unless it asks, and not every iPad lets it.
+        if #available(iOS 16, *), session.isMultitaskingCameraAccessSupported {
+            session.isMultitaskingCameraAccessEnabled = true
+        }
         queue.async { [session] in session.startRunning() }
     }
 
@@ -111,7 +130,7 @@ private final class CodeReaderView: UIView, AVCaptureMetadataOutputObjectsDelega
         queue.async { [session] in session.stopRunning() }
     }
 
-    /// The picture doesn't turn with the phone by itself.
+    /// The picture doesn't turn with the device by itself.
     override func layoutSubviews() {
         super.layoutSubviews()
         guard let connection = preview.connection, connection.isVideoOrientationSupported else { return }

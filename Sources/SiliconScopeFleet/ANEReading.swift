@@ -3,14 +3,13 @@
 //  Created:   2027-01-01
 //  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
-//  Overview:  The Neural Engine's reading for this app's views, from a whole snapshot or history: as a bar's 0…1, as
+//  Overview:  The Neural Engine's reading for both apps' views, from a whole snapshot or history: as a bar's 0…1, as
 //             a row of text, as a menu-bar glyph, and as a trend.
-//  Notes:     The wording itself is ANEText in SiliconScopeFleet (PowerText.swift), shared with the iPhone app.
+//  Notes:     The wording itself is ANEText (PowerText.swift).
 //
 import Foundation
-import SiliconScopeCore
 
-extension SystemSnapshot {
+public extension SystemSnapshot {
     /// 0…1 for an ANE bar: the engine's MEASURED residency where the machine has it, otherwise its
     /// power against the observed peak (the only evidence there was before residency was found).
     /// One rule for every surface — the menu bar and the dashboard must not disagree on how busy
@@ -34,7 +33,7 @@ extension SystemSnapshot {
     }
 }
 
-extension MetricsEngine.History {
+public extension MetricsEngine.History {
     /// The ANE trend on a 0…1 axis: residency where measured, else power scaled to its peak.
     func aneSeries(measured: Bool, peakWatts: Double) -> [Double] {
         measured ? aneActive : ane.map { $0.scaledToCeiling(max(peakWatts, 0.1)) }

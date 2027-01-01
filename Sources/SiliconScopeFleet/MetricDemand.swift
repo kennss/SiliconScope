@@ -61,27 +61,6 @@ public struct MetricGroup: OptionSet, Sendable, Hashable, Codable {
     public static let alerts: MetricGroup = [.gpu, .power, .temperature, .memory, .thermal]
 }
 
-public extension DataChannel {
-    /// The group a menu-bar channel reads from. Channels with no series of their own
-    /// (`hasHistory == false`) still need their group sampled — they render a live value.
-    var metricGroup: MetricGroup {
-        switch self {
-        case .socPower:                                  return .power
-        // An ANE item reads its watts AND its measured activity — the only live ANE evidence on
-        // macOS 27, where the watts can be half an hour old (#65).
-        case .anePower:                                  return [.power, .ane]
-        case .cpuEfficiency, .cpuPerformance:            return .cpu
-        case .gpuUtilisation, .gpuMemory:                return .gpu
-        case .mediaThroughput:                           return .bandwidth
-        case .memoryUsed, .memoryFree, .memoryPressure:  return .memory
-        case .networkDown, .networkUp:                   return .network
-        case .diskUsed, .diskFree, .diskRead, .diskWrite: return .disk
-        case .sensorPrimaryTemp, .sensorSecondaryTemp:   return .temperature
-        case .batteryPercent:                            return .battery
-        }
-    }
-}
-
 public extension SystemSnapshot {
     /// Returns this snapshot with every group it did not measure taken from `previous`.
     ///

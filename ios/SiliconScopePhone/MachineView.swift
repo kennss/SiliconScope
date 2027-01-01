@@ -21,7 +21,7 @@ struct MachineView: View {
 
     var body: some View {
         VStack(spacing: Space.card) {
-            header
+            header.clearOfWindowControls()
             if let m = entry.metrics {
                 TileGrid(items: MachineTile.all(for: m), isWide: false) { tile, size in
                     Button { fleet.sheet = .detail(machine: entry.id, tile.kind) } label: {
@@ -31,7 +31,7 @@ struct MachineView: View {
                 }
                 .opacity(entry.status == .live ? 1 : 0.4)
             } else {
-                noReadings
+                NoReadings(fleet: fleet, entry: entry)
             }
         }
     }
@@ -68,8 +68,14 @@ struct MachineView: View {
     @ViewBuilder private var battery: some View {
         if let b = entry.metrics?.battery { BatteryLabel(percent: b.percent, isCharging: b.isCharging) }
     }
+}
 
-    private var noReadings: some View {
+/// Why a machine's page has nothing to show, and what to do about it.
+struct NoReadings: View {
+    @ObservedObject var fleet: FleetModel
+    let entry: FleetEntry
+
+    var body: some View {
         VStack(spacing: Space.section) {
             if fleet.waitsForTailscale(entry) {
                 Text("Tailscale is off, so this machine can't be reached.").foregroundStyle(Theme.text)

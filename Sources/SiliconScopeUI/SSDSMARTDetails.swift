@@ -1,7 +1,7 @@
 //
 //  File:      SSDSMARTDetails.swift
 //  Created:   2026-10-15
-//  Updated:   2026-11-20
+//  Updated:   2027-01-01
 //  Developer: SiliconScope contributors
 //  Overview:  Compact SSD health line with optional SMART details, and the dashboard's folded SSD
 //             block (bytes since boot, lifetime bytes and SMART behind one line).
@@ -10,11 +10,15 @@
 //             block is open or not. The dashboard block's open state persists ("dashboard.ssdExpanded").
 //
 import SwiftUI
-import SiliconScopeCore
+import SiliconScopeFleet
 
-struct SSDSMARTDetails: View {
+@available(iOS 17, *)
+public struct SSDSMARTDetails: View {
     let samples: [SSDSMARTSample]?
-    var body: some View {
+
+    public init(samples: [SSDSMARTSample]?) { self.samples = samples }
+
+    public var body: some View {
         if let samples, !samples.isEmpty {
             ForEach(samples) { sample in
                 SSDSMARTDeviceDetails(sample: sample, showName: samples.count > 1)
@@ -26,6 +30,7 @@ struct SSDSMARTDetails: View {
     }
 }
 
+@available(iOS 17, *)
 private struct SSDSMARTDeviceDetails: View {
     let sample: SSDSMARTSample
     let showName: Bool
@@ -53,6 +58,7 @@ private struct SSDSMARTDeviceDetails: View {
 }
 
 /// The SMART fields of one drive, shared by the dropdown's health line and the dashboard block.
+@available(iOS 17, *)
 private struct SSDSMARTRows: View {
     let sample: SSDSMARTSample
     var body: some View {
@@ -69,6 +75,7 @@ private struct SSDSMARTRows: View {
 /// as a bare percentage ("SSD 96% remaining" under the Disk's capacity bar read as free space),
 /// opening to the bytes moved since boot, the drive's lifetime bytes and its SMART fields. These
 /// are readings to look up, not to watch, so they no longer take the Disk column's height.
+@available(iOS 17, *)
 struct SSDDetailsDisclosure: View {
     let disk: DiskSample
     let readColor: Color
@@ -134,7 +141,7 @@ struct SSDDetailsDisclosure: View {
     }
 }
 
-private func smartRow(_ label: String, _ value: String) -> some View {
+@MainActor private func smartRow(_ label: String, _ value: String) -> some View {
     HStack(spacing: Space.row) {
         CompactDisclosureTitle(label).lineLimit(1).truncationMode(.middle)
         Spacer(minLength: Space.hair)

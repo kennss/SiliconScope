@@ -5,7 +5,7 @@
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  The first page: every machine as a tile, all on one screen, in the order of their names whatever
 //             their state, so a machine is always found in the same place.
-//  Notes:     Problems with this phone rather than a machine (no Tailscale, no local-network permission) are
+//  Notes:     Problems with this device rather than a machine (no Tailscale, no local-network permission) are
 //             said once, above the tiles.
 //
 import SwiftUI
@@ -17,13 +17,10 @@ struct FleetView: View {
 
     var body: some View {
         VStack(spacing: Space.card) {
-            header
-            if fleet.localNetworkBlocked { localNetworkNotice }
-            if fleet.tailscaleIsOff {
-                NoticeRow(text: "Tailscale is off, so machines away from this network can't be reached.")
-            }
+            header.clearOfWindowControls()
+            FleetNotices(fleet: fleet)
             if fleet.entries.isEmpty {
-                ScrollView { emptyList }
+                ScrollView { EmptyFleet() }
             } else {
                 TileGrid(items: fleet.entries, isWide: true) { entry, size in
                     Button { open(entry) } label: {
@@ -46,7 +43,7 @@ struct FleetView: View {
                 .accessibilityLabel("Add machine")
             Menu {
                 ScreenOptions(fleet: fleet)
-                removedMachines
+                RemovedMachines(fleet: fleet)
             } label: { HeaderIcon(name: "ellipsis") }
                 .accessibilityLabel("Options")
         }
@@ -56,42 +53,6 @@ struct FleetView: View {
     private func open(_ entry: FleetEntry) {
         if entry.status == .pairingRequired { fleet.sheet = .pair(entry); return }
         withAnimation { fleet.page = entry.id }
-    }
-
-    private var localNetworkNotice: some View {
-        NoticeRow(text: "Local network access is off, so machines at home can't be found.",
-                  action: "Open Settings") {
-            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-        }
-    }
-
-    /// Everyone sees this first, so it says the whole way in.
-    private var emptyList: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                ProgressView()
-                Text("Looking for machines on this network…")
-            }
-            .foregroundColor(Theme.text)
-            Text("On a Mac, open SiliconScope's Settings, turn on Share this Mac to Fleet and click Show QR Code, then scan it with +. On a Linux machine, run the agent installer and open the pairing link it prints, or paste it with +.")
-            Link("How to add a machine", destination: URL(string: "https://github.com/kennss/SiliconScope/blob/main/docs/fleet.md")!)
-        }
-        .font(.subheadline)
-        .foregroundColor(Theme.dim)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-    }
-
-    /// Removing a machine found on the network only hides it, so the way back is on the same screen.
-    @ViewBuilder private var removedMachines: some View {
-        let hidden = fleet.poller.hiddenMachines
-        if !hidden.isEmpty {
-            Section("Removed") {
-                ForEach(hidden, id: \.self) { name in
-                    Button("Show \(name)") { fleet.poller.restoreHidden(name) }
-                }
-            }
-        }
     }
 }
 
@@ -107,11 +68,19 @@ struct HeaderIcon: View {
     }
 }
 
-/// The part of every page's menu that is about this phone rather than a machine.
+/// The part of every page's menu that is about this device rather than a machine.
 struct ScreenOptions: View {
     @ObservedObject var fleet: FleetModel
+    @Environment(\.hasRoomForDashboard) private var hasRoomForDashboard
 
     var body: some View {
+        if hasRoomForDashboard {
+            Picker("View", selection: $fleet.look) {
+                Label("Dashboard", systemImage: "macwindow").tag(FleetModel.Look.dashboard)
+                Label("Tiles", systemImage: "square.grid.2x2").tag(FleetModel.Look.tiles)
+            }
+            .pickerStyle(.inline)
+        }
         Toggle(isOn: $fleet.keepsScreenOn) { Label("Keep screen on", systemImage: "sun.max") }
         // A menu shows no title for a picker's choices, so each says what it is.
         Picker("Refresh", selection: $fleet.refreshSeconds) {
@@ -123,7 +92,59 @@ struct ScreenOptions: View {
     }
 }
 
-/// Something about this phone that keeps machines out of reach, with what to do about it.
+/// What is wrong with this device rather than with a machine.
+struct FleetNotices: View {
+    @ObservedObject var fleet: FleetModel
+
+    var body: some View {
+        if fleet.localNetworkBlocked {
+            NoticeRow(text: "Local network access is off, so machines at home can't be found.",
+                      action: "Open Settings") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            }
+        }
+        if fleet.tailscaleIsOff {
+            NoticeRow(text: "Tailscale is off, so machines away from this network can't be reached.")
+        }
+    }
+}
+
+/// Everyone sees this first, so it says the whole way in.
+struct EmptyFleet: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                ProgressView()
+                Text("Looking for machines on this network…")
+            }
+            .foregroundColor(Theme.text)
+            Text("On a Mac, open SiliconScope's Settings, turn on Share this Mac to Fleet and click Show QR Code, then scan it with +. On a Linux machine, run the agent installer and open the pairing link it prints, or paste it with +.")
+            Link("How to add a machine", destination: URL(string: "https://github.com/kennss/SiliconScope/blob/main/docs/fleet.md")!)
+        }
+        .font(.subheadline)
+        .foregroundColor(Theme.dim)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+    }
+}
+
+/// Removing a machine found on the network only hides it, so the way back is in the Fleet page's menu.
+struct RemovedMachines: View {
+    let fleet: FleetModel
+
+    var body: some View {
+        let hidden = fleet.poller.hiddenMachines
+        if !hidden.isEmpty {
+            Section("Removed") {
+                ForEach(hidden, id: \.self) { name in
+                    Button("Show \(name)") { fleet.poller.restoreHidden(name) }
+                }
+            }
+        }
+    }
+}
+
+/// Something about this device that keeps machines out of reach, with what to do about it.
 private struct NoticeRow: View {
     let text: String
     var action: String? = nil

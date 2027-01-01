@@ -27,7 +27,7 @@ final class NetworkAddressTests: XCTestCase {
         let physical = NetworkAddress(interface: "en0", address: "192.0.2.2", isIPv6: false, isPrimary: false)
         let vpn = NetworkAddress(interface: "utun3", address: "10.0.0.2", isIPv6: false, isPrimary: true)
         let ipv6 = NetworkAddress(interface: "en0", address: "2001:db8::2", isIPv6: true, isPrimary: true)
-        XCTAssertEqual(NetworkAddressSampler.ordered([physical, ipv6, vpn, vpn]), [vpn, ipv6, physical])
+        XCTAssertEqual(NetworkAddress.ordered([physical, ipv6, vpn, vpn]), [vpn, ipv6, physical])
     }
     func testAddressesAreAssociatedByBSDInterfaceNotGlobalPrimary() {
         var sample = NetworkSample()

@@ -67,7 +67,7 @@ public final class MetricsEngine {
             roll(&pCPU, value(.cpu, s.cpu.pUsage))
             roll(&eCPU, value(.cpu, s.cpu.eUsage))
             roll(&gpu, value(.gpu, s.gpu.usage))
-            roll(&gpuMem, value(.gpu, s.gpu.inUseMemoryFraction))
+            roll(&gpuMem, value(.gpu, s.gpu.inUseFraction(ofTotal: s.memory.totalBytes)))
             roll(&ane, value(.power, s.power.aneWatts))
             roll(&aneActive, value(.ane, s.ane?.activeFraction ?? .nan))
             // A chip that reads only a total has no media lane: a gap, not a run of zeros.

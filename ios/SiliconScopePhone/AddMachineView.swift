@@ -121,7 +121,7 @@ struct AddMachineView: View {
         } footer: {
             Text(Tailnet.contains(trimmed(host))
                  ? "A Tailscale address: it works anywhere while Tailscale is on."
-                 : "An address at home works only there. A machine on Tailscale with an up-to-date agent also tells this iPhone its Tailscale address, which is used when you are away. Otherwise enter that address (100.x…) here.")
+                 : "An address at home works only there. A machine on Tailscale with an up-to-date agent also tells this app its Tailscale address, which is used when you are away. Otherwise enter that address (100.x…) here.")
         }
     }
 

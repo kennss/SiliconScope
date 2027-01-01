@@ -176,6 +176,9 @@ public struct FleetMacPoint: Sendable {
     public let eUsage: Double       // 0..1, per core level
     public let pUsage: Double
     public let mediaFrac: Double    // 0..1 (Media Engine traffic / its observed peak)
+    public let mediaGBs: Double
+    public let bandwidthGBs: Double // all of the memory's traffic
+    public let aneWatts: Double
     public let downBytesPerSec: Double
     public let upBytesPerSec: Double
     public let readBytesPerSec: Double
@@ -186,9 +189,14 @@ public struct FleetMacPoint: Sendable {
         pUsage = (m.cpu.pUsagePercent ?? .nan) / 100
         if let apple = m.apple, apple.bandwidth.sample.hasRequestorSplit {
             mediaFrac = apple.bandwidth.mediaGBs.scaledToCeiling(max(apple.mediaPeakGBs, 0.5))
+            mediaGBs = apple.bandwidth.mediaGBs
         } else {
             mediaFrac = .nan
+            mediaGBs = .nan
         }
+        // A bound ("below 1 GB/s") is not a value to draw, and power not yet known is not idle.
+        bandwidthGBs = m.apple.flatMap { $0.bandwidth.sample.belowGBs == nil ? $0.bandwidth.totalGBs : nil } ?? .nan
+        aneWatts = m.apple.flatMap { $0.powerSample.railsKnown ? $0.aneWatts : nil } ?? .nan
         downBytesPerSec = m.io?.netDownBytesPerSec ?? .nan
         upBytesPerSec = m.io?.netUpBytesPerSec ?? .nan
         readBytesPerSec = m.io?.diskReadBytesPerSec ?? .nan

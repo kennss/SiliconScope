@@ -1,7 +1,7 @@
 //
 //  File:      ProcessRow.swift
 //  Created:   2026-06-08
-//  Updated:   2026-06-25
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  One row of the process table: pid, name, CPU%, resident memory, plus the
 //             full executable path and (for AI-runtime candidates only) the argv string.

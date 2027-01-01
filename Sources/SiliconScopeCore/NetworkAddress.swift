@@ -1,25 +1,13 @@
 //
 //  File:      NetworkAddress.swift
 //  Created:   2026-10-15
-//  Updated:   2026-10-16
+//  Updated:   2027-01-01
 //  Developer: SiliconScope contributors
 //  Overview:  Local interface addresses and default-route provenance, without network requests.
 //  Notes:     Unlike throughput, address selection includes VPN tunnel interfaces.
 //
 import Foundation
 import Darwin
-
-public struct NetworkAddress: Sendable, Equatable, Codable, Identifiable {
-    public var interface: String
-    public var address: String
-    public var isIPv6: Bool
-    public var isPrimary: Bool
-    public var id: String { interface + ":" + address }
-    public init(interface: String, address: String, isIPv6: Bool, isPrimary: Bool) {
-        self.interface = interface; self.address = address
-        self.isIPv6 = isIPv6; self.isPrimary = isPrimary
-    }
-}
 
 public enum IPAddress {
     public static func family(_ address: String) -> Int32? {
@@ -63,14 +51,5 @@ enum NetworkAddressSampler {
         let v6 = addr.pointee.sa_family == UInt8(AF_INET6)
         return NetworkAddress(interface: bsd, address: value, isIPv6: v6,
                               isPrimary: bsd == (v6 ? primaryIPv6 : primaryIPv4))
-    }
-
-    static func ordered(_ addresses: [NetworkAddress]) -> [NetworkAddress] {
-        var seen = Set<String>()
-        return addresses.filter { seen.insert($0.id).inserted }.sorted {
-            if $0.isPrimary != $1.isPrimary { return $0.isPrimary }
-            if $0.isIPv6 != $1.isIPv6 { return !$0.isIPv6 }
-            return $0.id < $1.id
-        }
     }
 }

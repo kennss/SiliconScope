@@ -1,7 +1,7 @@
 //
 //  File:      CPUSample.swift
 //  Created:   2026-06-08
-//  Updated:   2026-06-25
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Value type holding one CPU reading split by Apple Silicon cluster
 //             type: efficiency (E) vs performance (P).

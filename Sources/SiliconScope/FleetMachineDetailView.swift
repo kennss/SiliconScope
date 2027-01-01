@@ -8,7 +8,7 @@
 //             exactly like This Mac (E/P · GPU/Media/ANE · memory+bandwidth · sensors · network+
 //             disk), minus the cards a wire agent can't fill (process/AI-runtime). Before metrics, it
 //             shows pairing / error / connecting states.
-//  Notes:     Remote data is mapped to a synthetic SystemSnapshot via DashboardState(remote:), so
+//  Notes:     Remote data is mapped to a synthetic SystemSnapshot via DashboardState(remote:samples:), so
 //             all the dashboard's cards + verdict logic are reused with no duplication. Pairing is
 //             in-place (token from the agent's Settings / installer).
 //
@@ -33,10 +33,11 @@ struct FleetMachineDetailView: View {
             } else if let m = entry?.metrics {
                 if m.kind == "mac" {
                     // Reuse the local Mac dashboard (E/P · ANE · Media · bandwidth · fans).
-                    DashboardView(state: DashboardState(remote: m), mode: .remote)
+                    DashboardView(state: DashboardState(remote: m, samples: fleet.history[machineID] ?? []), mode: .remote)
+                        .macCardControls()
                 } else {
                     // GPU-centric server view (NVIDIA util/VRAM/power/temp/processes) — no Apple cards.
-                    LinuxServerView(fleet: fleet, machineID: machineID)
+                    LinuxServerView(entry: entry, history: fleet.history[machineID] ?? [])
                 }
             } else if let problem = entry?.problemText() {
                 placeholder("exclamationmark.triangle", problem, .red)

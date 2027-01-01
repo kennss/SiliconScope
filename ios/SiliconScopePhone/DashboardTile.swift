@@ -41,7 +41,8 @@ struct DashboardTile: View {
                 }
                 if !tile.value.isEmpty { number }
             }
-            content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            // A stack of its own: a frame on several views would give each the same height, and leave the shorter a gap.
+            VStack(spacing: Space.tight) { content }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .padding(.vertical, Space.hair)
         .cardSurface(alert: alert)

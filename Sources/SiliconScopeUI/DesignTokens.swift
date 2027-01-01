@@ -5,8 +5,8 @@
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  The design's vocabulary for both apps: the Theme colours and state ramp, type roles, zoom, spacing,
 //             radii, icon sizes, and the dimensions of charts, dots and table columns (docs/design-system.md).
-//  Notes:     Moved here from the Mac app's Theme.swift, which keeps what only a Mac has (grid rows, windows,
-//             menu-bar glyphs). Its `Layout` names these sizes beside its own (`Layout` alone is SwiftUI's).
+//  Notes:     Moved here from the Mac app's Theme.swift, which keeps what only a Mac has (windows, menu-bar
+//             glyphs). Its `Layout` names these sizes beside its own (`Layout` alone is SwiftUI's).
 //             Theme.heat(fraction) maps 0...1 load to neutral/amber/red. Sizes.hairline must never be scaled.
 //
 import SwiftUI
@@ -57,7 +57,7 @@ extension Theme {
 // MARK: - UI scale
 
 /// App zoom and layout density — the only scale axis the Mac app exposes. The iPhone app takes the
-/// size of its text from the phone's own setting instead (`current`).
+/// size of its text from the device's own setting instead (`current`).
 ///
 /// **Why not Dynamic Type** (decision D1, docs/design-system.md §3.5): macOS "Larger Text" is an
 /// unbounded input, and this layout is already at its margin — the dense Memory column can exceed
@@ -95,11 +95,33 @@ public enum UIScale {
         guard v > 0 else { return 1 }
         return min(max(v, steps.first ?? 0.9), steps.last ?? 1.3)
         #else
-        // The roles are sized for a Mac's dense panel (11 pt rows); on a phone the same roles start at
-        // 15 pt, and follow the phone's text size within what a page's rows can hold.
-        return 1.35 * min(max(UIFontMetrics.default.scaledValue(for: 100) / 100, 0.85), 1.5)
+        // The roles are sized for a Mac's dense panel (11 pt rows). They start larger here, and follow the
+        // device's text size within what a page's rows can hold.
+        return base * textSize
         #endif
     }
+
+    #if os(iOS)
+    private static var textSize: CGFloat { min(max(UIFontMetrics.default.scaledValue(for: 100) / 100, 0.85), 1.5) }
+
+    /// How much larger than a Mac's the roles are on the screen showing. Set by the app's root view before it draws
+    /// one, and read only while drawing: both on the main thread.
+    nonisolated(unsafe) public static var base: CGFloat = tiles
+
+    /// Tiles to read from a distance: an 11 pt row is 15 pt.
+    public static let tiles: CGFloat = 1.35
+
+    /// The Mac's dashboard in a window this high: an 11 pt row is 12.5 pt where the four rows of cards then fit, and
+    /// less, down to the Mac's own size, where they would not. Measured: they and the line above them take 725 pt
+    /// at the Mac's size and 5.5 more for each percent above it. In steps, as each one draws the page anew.
+    public static func dashboard(height: CGFloat) -> CGFloat {
+        let fitting = 1 + (height - 725) / 550
+        return min(1.15, max(1, (fitting * 20).rounded(.down) / 20))
+    }
+
+    /// The narrowest a dashboard's two columns stay readable: the Mac window's least width, at the text's size.
+    public static func dashboardMinWidth(height: CGFloat) -> CGFloat { 640 * dashboard(height: height) * textSize }
+    #endif
 
     /// The scale of the charts' bars. Marks, not text: the phone keeps them at their own size, so a
     /// chart there holds as much of the past as its width allows.
@@ -209,6 +231,13 @@ extension Theme {
     /// make the CPU and GPU cards hard to tell apart at a glance (#36).
     public static func labelFont(_ role: Role, _ emphasis: Emphasis = .plain) -> Font {
         .system(size: size(role), weight: weight(role, emphasis))
+    }
+
+    /// A Mac text style (caption 10, caption2 10 medium, callout 12, title3 15) in the monospaced face. The server page and the
+    /// Fleet tiles were drawn with the styles themselves, which follow neither the Mac app's zoom nor the iPad's
+    /// scale, and are a different size on an iPad.
+    static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        .system(size: UIScale.scaled(size), weight: weight, design: .monospaced)
     }
 
     /// Letter spacing for a role, 0 where it has none. Applied at the call site with SwiftUI's
@@ -336,7 +365,11 @@ public enum Icon {
 }
 
 /// Fixed dimensions both apps use, named by ROLE rather than by value. The Mac app's `Layout`
-/// adds its grid rows, window sizes and controls.
+/// adds its window sizes.
+///
+/// ⚠️ The fixed-height vs minHeight distinction in `Row` is SEMANTIC, not incidental. Each row
+/// documents which it must be and why; collapsing them into "just row heights" is exactly how
+/// #23/#25/#16 were introduced.
 public enum Sizes {
     /// Text-bearing column widths. These are the sites that TRUNCATE to "…" under zoom, so they
     /// must scale — or, better, become intrinsic. The process table is slated to move to `Grid`
@@ -399,6 +432,42 @@ public enum Sizes {
         public static var swatch: CGFloat { UIScale.scaled(8) }
         public static var menuSwatch: CGFloat { UIScale.scaled(9) }
         public static var linux: CGFloat { UIScale.scaled(6) }
+    }
+
+    /// Dashboard grid row heights (`DashboardView`). On the dashboard these are resting heights:
+    /// a window with height to spare grows its rows from here (`FillingRows`), never below.
+    public enum Row {
+        /// AI cockpit pair — **minHeight**. Content-driven, both cards are short.
+        public static var aiCockpit: CGFloat { UIScale.scaled(108) }
+        /// SensorsCard in the narrow/remote variant — **minHeight**.
+        public static var sensorsNarrow: CGFloat { UIScale.scaled(120) }
+        /// CPU + Accelerator — **explicit height, not content-driven**. Both cards carry a fill-graph that absorbs
+        /// content changes by shrinking/growing, so the card size stays put (#24).
+        public static var graphed: CGFloat { UIScale.scaled(166) }
+        /// CPU + Accelerator — about 80 % of `graphed`: the readings live in the wells' label
+        /// strips, so there are no meter rows above the charts.
+        public static var wells: CGFloat { UIScale.scaled(132) }
+        /// Memory/Bandwidth and Network/Disk — **minHeight, never a fixed height**. These cards
+        /// are graphless (trends live inside the sections), and the dense Memory column's
+        /// intrinsic height (~188 pt) can exceed a fixed 176 by a few points under some macOS
+        /// versions' text metrics, spilling into the neighbouring card (#25, a re-run of #23).
+        /// Growing to fit makes the overflow structurally impossible.
+        /// **This is the row that bounds the zoom ceiling** (docs/design-system.md §7 Q1).
+        public static var dense: CGFloat { UIScale.scaled(176) }
+        /// Sensors + Processes — **explicit height**. ProcessCard scrolls its list internally, so it
+        /// needs a bounded height; a bare minHeight lets the whole list expand and balloons the window.
+        public static var scrolling: CGFloat { UIScale.scaled(196) }
+    }
+
+    /// Controls.
+    public enum Control {
+        /// `PopoverButtonStyle` — uniform button height across every menu-bar surface.
+        public static var buttonHeight: CGFloat { UIScale.scaled(28) }
+        /// Fleet overview tile minimum.
+        public static var tileMinHeight: CGFloat { UIScale.scaled(26) }
+        /// Disclosure chevron / leading icon slots.
+        public static var chevronWidth: CGFloat { UIScale.scaled(16) }
+        public static var iconWidth: CGFloat { UIScale.scaled(15) }
     }
 
     /// A one-point separator rule.

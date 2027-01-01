@@ -6,9 +6,9 @@
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  SwiftPM manifest for SiliconScope. Builds CIOReport (private-API C
 //             shim), SiliconScopeCore (sudoless data layer, no UI), SiliconScopeFleet (the
-//             receiving half of Fleet) and SiliconScopeUI (the shared colours), both for macOS and
-//             iOS, sscope-cli (verification), and the SiliconScope SwiftUI app. The iPhone app is an
-//             Xcode project in ios/ that uses this package.
+//             receiving half of Fleet, and what the dashboard reads) and SiliconScopeUI (the design and
+//             the dashboard), both for macOS and iOS, sscope-cli (verification), and the SiliconScope
+//             SwiftUI app. The iPhone and iPad app is an Xcode project in ios/ that uses this package.
 //  Notes:     IOReport has no SDK stub, so the final binary links with
 //             -undefined dynamic_lookup; symbols resolve at runtime via dyld.
 //             Only SiliconScopeFleet and SiliconScopeUI build for iOS. iOS 15 is the floor so that a retired
@@ -35,11 +35,12 @@ let package = Package(
         // Private IOReport declarations exposed to Swift.
         .target(name: "CIOReport"),
 
-        // The receiving half of Fleet: wire types, transport, pairing, discovery, polling. Shared
-        // with the iPhone app, so nothing macOS-only and no measuring code. Must NOT import SwiftUI.
+        // The receiving half of Fleet: wire types, transport, pairing, discovery, polling. And the values
+        // and verdicts a dashboard shows, wherever they were measured. Shared with the iPhone and iPad
+        // app, so nothing macOS-only and no measuring code. Must NOT import SwiftUI.
         .target(name: "SiliconScopeFleet"),
 
-        // What both apps draw with. SwiftUI, and no measuring code.
+        // What both apps draw with: the design, the cards and the dashboard. SwiftUI, and no measuring code.
         .target(name: "SiliconScopeUI", dependencies: ["SiliconScopeFleet"]),
 
         // Sudoless data layer. Must NOT import SwiftUI.

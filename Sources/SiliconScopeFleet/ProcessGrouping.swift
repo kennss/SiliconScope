@@ -1,7 +1,7 @@
 //
 //  File:      ProcessGrouping.swift
 //  Created:   2026-11-20
-//  Updated:   2026-11-20
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Folds the process table into apps: every process whose executable lives inside an
 //             `.app` bundle joins the row of the OUTERMOST bundle on its path, so Chrome's renderer,

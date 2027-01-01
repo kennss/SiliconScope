@@ -1,7 +1,7 @@
 //
 //  File:      MenuBarMetric.swift
 //  Created:   2026-06-19
-//  Updated:   2026-12-05
+//  Updated:   2027-01-01
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  iStat-style menu-bar glyph renderers and the per-metric dropdown panels. Glyphs are
 //             drawn to NSImage (the only reliable way to render a live status-item label) and adapt
@@ -547,21 +547,6 @@ struct CPUMenuDropdown: View {
 }
 
 // MARK: - Card-title toggle (promote a card to its own menu-bar item)
-
-/// Small, unobtrusive toggle in a card title — promotes the card to its own menu-bar item.
-/// A compact icon button (a full switch overpowers the card header).
-struct MenuBarPin: View {
-    @Binding var isOn: Bool
-    var body: some View {
-        Button { isOn.toggle() } label: {
-            Image(systemName: isOn ? "menubar.rectangle" : "rectangle.dashed")
-                .font(.system(size: Icon.medium))
-                .foregroundStyle(isOn ? Theme.accent : Theme.faint)
-        }
-        .buttonStyle(.plain)
-        .help(isOn ? "Showing in the menu bar — click to hide" : "Show this in the menu bar")
-    }
-}
 
 /// The single primary action shared by every per-metric dropdown — styled to match the
 /// combined popover's Open Dashboard button.

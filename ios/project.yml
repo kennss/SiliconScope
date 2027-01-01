@@ -3,7 +3,7 @@
 #  Created:   2027-01-01
 #  Updated:   2027-01-01
 #  Developer: Kennt Kim / Calida Lab
-#  Overview:  XcodeGen spec of the iPhone app: a view-only screen for the machines of a fleet. Its
+#  Overview:  XcodeGen spec of the iPhone and iPad app: a view-only screen for the machines of a fleet. Its
 #             transport, pairing and polling are this repository's SiliconScopeFleet, its colours
 #             SiliconScopeUI. Design: docs/iphone-viewer.md.
 #  Notes:     Run `xcodegen generate` here after editing; the project and Info.plist are generated and
@@ -43,7 +43,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ai.calidalab.SiliconScope.ios
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     info:
@@ -58,6 +58,12 @@ targets:
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        # All four, or iPadOS would not let the app share the screen.
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         NSCameraUsageDescription: SiliconScope uses the camera to scan a machine's pairing code.
