@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  File:      icon_background.xml
+  Created:   2027-01-01
+  Updated:   2027-01-01
+  Developer: Kennt Kim / Calida Lab
+  Overview:  The ground of the app icon.
+  Notes:     Colours from the iPhone app's icon.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient android:angle="270" android:startColor="#2B3645" android:centerColor="#1A202B" android:endColor="#0B0D14" />
+</shape>

@@ -1,0 +1,34 @@
+{
+  "machineId": "nas00000000000000000000000000001",
+  "hostname": "nas",
+  "os": "linux",
+  "kind": "linux",
+  "agentVersion": "1.4.0",
+  "ts": 1798761600000,
+  "cpu": {
+    "cores": 4,
+    "usagePercent": 3.4,
+    "loadAvg1": 0.4
+  },
+  "memory": {
+    "totalBytes": 8589934592,
+    "usedBytes": 2147483648,
+    "availableBytes": 6442450944
+  },
+  "gpus": null,
+  "disks": [
+    {
+      "mount": "/",
+      "totalBytes": 8589934592,
+      "freeBytes": 6442450944,
+      "fsType": "ext4"
+    },
+    {
+      "mount": "/volume1",
+      "totalBytes": 1073741824000,
+      "freeBytes": 408021893120,
+      "fsType": "btrfs"
+    }
+  ],
+  "containers": []
+}

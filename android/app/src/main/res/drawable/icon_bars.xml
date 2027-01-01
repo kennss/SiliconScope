@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  File:      icon_bars.xml
+  Created:   2027-01-01
+  Updated:   2027-01-01
+  Developer: Kennt Kim / Calida Lab
+  Overview:  The bars of the app icon.
+  Notes:     Drawn on the 256-point grid of the iPhone app's icon, which the middle two thirds of the 384 here
+             stand for.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="384" android:viewportHeight="384">
+    <group android:translateX="64" android:translateY="64">
+        <path android:pathData="M38,197.5 H218" android:strokeColor="#33FFFFFF" android:strokeWidth="1" />
+        <path android:pathData="M47,93.5 a13.5,13.5 0 0 1 27,0 V184.5 a13.5,13.5 0 0 1 -27,0 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="47" android:startY="80" android:endX="47" android:endY="198" android:startColor="#FF8585" android:endColor="#FF5C57" />
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#40FFFFFF" android:pathData="M51,93.5 a9.5,8 0 1 1 19,0 a9.5,8 0 1 1 -19,0 Z" />
+        <path android:pathData="M92,71.5 a13.5,13.5 0 0 1 27,0 V184.5 a13.5,13.5 0 0 1 -27,0 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="92" android:startY="58" android:endX="92" android:endY="198" android:startColor="#FFD27A" android:endColor="#F2B33D" />
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#40FFFFFF" android:pathData="M96,71.5 a9.5,8 0 1 1 19,0 a9.5,8 0 1 1 -19,0 Z" />
+        <path android:pathData="M137,121.5 a13.5,13.5 0 0 1 27,0 V184.5 a13.5,13.5 0 0 1 -27,0 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="137" android:startY="108" android:endX="137" android:endY="198" android:startColor="#8BE39B" android:endColor="#5FD07A" />
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#40FFFFFF" android:pathData="M141,121.5 a9.5,8 0 1 1 19,0 a9.5,8 0 1 1 -19,0 Z" />
+        <path android:pathData="M182,148.5 a13.5,13.5 0 0 1 27,0 V184.5 a13.5,13.5 0 0 1 -27,0 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="182" android:startY="135" android:endX="182" android:endY="198" android:startColor="#8FB9FF" android:endColor="#5E9BF7" />
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#40FFFFFF" android:pathData="M186,148.5 a9.5,8 0 1 1 19,0 a9.5,8 0 1 1 -19,0 Z" />
+    </group>
+</vector>

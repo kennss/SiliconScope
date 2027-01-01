@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  File:      ic_launcher.xml
+  Created:   2027-01-01
+  Updated:   2027-01-01
+  Developer: Kennt Kim / Calida Lab
+  Overview:  The app icon, the iPhone app's bars on its dark ground.
+  Notes:     The launcher cuts it to its own shape. Before Android 8 the picture in mipmap-xxhdpi is used.
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/icon_background" />
+    <foreground android:drawable="@drawable/icon_bars" />
+    <monochrome android:drawable="@drawable/icon_bars" />
+</adaptive-icon>
