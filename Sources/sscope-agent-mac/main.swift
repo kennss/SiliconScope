@@ -1,7 +1,7 @@
 //
 //  File:      main.swift
 //  Created:   2026-07-22
-//  Updated:   2027-01-01
+//  Updated:   2027-01-02
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Headless SiliconScope fleet agent for a Mac (launchd / CLI). Samples this Mac's live
 //             metrics via Core's SystemSampler once a second, maps them to MachineMetrics, and serves
@@ -17,7 +17,6 @@
 //             loaded (localhost only, only while one is observed), so remote pages show the model.
 //
 import Foundation
-import IOKit
 import SiliconScopeCore
 
 // 1.2.0: thermal state, DVFS ceilings, disk + network throughput, AI runtimes and loaded model,
@@ -34,7 +33,8 @@ import SiliconScopeCore
 // 1.4.5: the sample loop drains an autorelease pool every pass. Without it the agent kept every
 // spawned tool's pipe open and, after hours to days, refused every TLS handshake.
 // 1.5.0: says where it is reached over Tailscale, so a viewer paired at home finds it from elsewhere.
-private let agentVersion = "1.5.0"
+// 1.5.1: sends a hash as its machine id instead of the hardware UUID.
+private let agentVersion = "1.5.1"
 private let defaultPort: UInt16 = 7799
 
 /// What the local AI runtime's API last said, and which runtimes the sample loop last saw — shared
@@ -73,18 +73,6 @@ final class MetricsCache: @unchecked Sendable {
 func agentConfigDir() -> URL {
     let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
     return base.appendingPathComponent("SiliconScope/agent", isDirectory: true)
-}
-
-/// Stable per-machine id (survives renames), like the Linux agent's /etc/machine-id.
-func platformUUID() -> String {
-    let svc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPlatformExpertDevice"))
-    defer { if svc != 0 { IOObjectRelease(svc) } }
-    if svc != 0,
-       let uuid = IORegistryEntryCreateCFProperty(svc, "IOPlatformUUID" as CFString, kCFAllocatorDefault, 0)?
-           .takeRetainedValue() as? String {
-        return uuid
-    }
-    return ProcessInfo.processInfo.hostName
 }
 
 func loadAvg1() -> Double {
@@ -132,7 +120,7 @@ if args.contains("--pair-url") {
 // MARK: - sample loop + server
 
 let cache = MetricsCache()
-let machineId = platformUUID()
+let machineId = MachineIdentity.thisMac
 let hostname = Host.current().localizedName ?? ProcessInfo.processInfo.hostName
 let osv = ProcessInfo.processInfo.operatingSystemVersion
 let osName = "macOS \(osv.majorVersion).\(osv.minorVersion).\(osv.patchVersion)"

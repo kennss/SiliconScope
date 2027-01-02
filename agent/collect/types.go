@@ -1,7 +1,7 @@
 //
 //  File:      types.go
 //  Created:   2026-10-19
-//  Updated:   2027-01-01
+//  Updated:   2027-01-02
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  The MachineMetrics wire schema: what one sample says about a machine. SiliconScope's
 //             viewer decodes this JSON (MachineMetrics.swift); the Mac agent emits the same shape.
@@ -16,10 +16,10 @@ package collect
 
 // MachineMetrics is the wire schema (source-agnostic): Linux-NVML and Mac-headless both fill it.
 type MachineMetrics struct {
-	MachineID    string `json:"machineId"`
+	MachineID    string `json:"machineId"` // made from the system's identifier, never that itself (identity.go)
 	Hostname     string `json:"hostname"`
 	OS           string `json:"os"`
-	Kind         string `json:"kind"` // "linux" | "mac"
+	Kind         string `json:"kind"` // "linux" | "windows" | "mac"
 	AgentVersion string `json:"agentVersion"`
 	TS           int64  `json:"ts"` // unix ms
 	CPU          CPU    `json:"cpu"`

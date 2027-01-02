@@ -3,7 +3,7 @@
 //
 //  File:      system_windows.go
 //  Created:   2026-09-11
-//  Updated:   2026-10-19
+//  Updated:   2027-01-02
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Windows CPU, memory, and machine identity readers (moved from the agent's
 //             metrics_windows.go).
@@ -102,7 +102,8 @@ func readMemory() Memory {
 
 // MARK: - small helpers
 
-func machineID() string {
+// systemID is the identifier the system gave this machine. Confidential: send publishedID of it.
+func systemID() string {
 	k, err := registry.OpenKey(registry.LOCAL_MACHINE, `SOFTWARE\Microsoft\Cryptography`, registry.QUERY_VALUE)
 	if err == nil {
 		defer k.Close()

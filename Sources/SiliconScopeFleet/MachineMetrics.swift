@@ -1,7 +1,7 @@
 //
 //  File:      MachineMetrics.swift
 //  Created:   2026-07-21
-//  Updated:   2027-01-01
+//  Updated:   2027-01-02
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  The source-agnostic fleet metric schema — the boundary the Mac aggregator consumes
 //             for every remote machine, regardless of how the data arrives. Mirrors the Go Linux
@@ -19,10 +19,10 @@ import Foundation
 
 public struct MachineMetrics: Codable, Sendable, Identifiable, Equatable {
     public var id: String { machineId }
-    public let machineId: String
+    public let machineId: String       // a hash; agents before 1.7.1 (Mac 1.5.1) sent the system's own id
     public let hostname: String
     public let os: String
-    public let kind: String            // "linux" | "mac"
+    public let kind: String            // "linux" | "windows" | "mac"
     public let agentVersion: String
     public let ts: Int64               // unix ms
     public let cpu: FleetCPU

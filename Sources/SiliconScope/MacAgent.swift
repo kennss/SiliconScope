@@ -1,22 +1,21 @@
 //
 //  File:      MacAgent.swift
 //  Created:   2026-07-22
-//  Updated:   2027-01-01
+//  Updated:   2027-01-02
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  App-side "share this Mac to the Fleet" controller. Runs a FleetAgentServer (Core) that
 //             serves this Mac's MachineMetrics over TLS + mDNS, so another Mac's Fleet view discovers
 //             and pairs with it like the Linux agent. Bridges the @MainActor monitor to the server's
 //             background connection queue via a lock-guarded JSON cache refreshed every second.
-//  Notes:     machineId is the IOPlatformUUID (stable per machine); hostname is the user-facing
+//  Notes:     machineId is MachineIdentity's (stable per machine); hostname is the user-facing
 //             computer name. The monitor's engine-derived peaks (anePeakWatts/mediaPeakGBs) and the
 //             1-min load average — both outside SystemSnapshot — are injected into the mapping here.
 //
 import Foundation
-import IOKit
 import Observation
 import SiliconScopeCore
 
-private let macAgentVersion = "1.0.1"
+private let macAgentVersion = "1.0.2"
 
 /// Thread-safe holder for the latest encoded MachineMetrics JSON: written on the main actor,
 /// read on the server's connection queue.
@@ -51,7 +50,7 @@ final class MacAgentController {
     func start(monitor: SiliconScopeMonitor, port: UInt16 = 7799) {
         guard !isRunning else { return }
         isRunning = true   // set up-front to prevent re-entry; reset on failure below
-        let machineId = Self.platformUUID()
+        let machineId = MachineIdentity.thisMac
         let hostname = Host.current().localizedName ?? ProcessInfo.processInfo.hostName
         let v = ProcessInfo.processInfo.operatingSystemVersion
         let osName = "macOS \(v.majorVersion).\(v.minorVersion).\(v.patchVersion)"
@@ -99,19 +98,6 @@ final class MacAgentController {
         // own token + keychain instead.
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         return base.appendingPathComponent("SiliconScope/agent-app", isDirectory: true)
-    }
-
-    /// Stable per-machine identifier (survives renames), like the Linux agent's /etc/machine-id.
-    private static func platformUUID() -> String {
-        let svc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPlatformExpertDevice"))
-        defer { if svc != 0 { IOObjectRelease(svc) } }
-        if svc != 0,
-           let uuid = IORegistryEntryCreateCFProperty(svc, "IOPlatformUUID" as CFString,
-                                                       kCFAllocatorDefault, 0)?
-               .takeRetainedValue() as? String {
-            return uuid
-        }
-        return ProcessInfo.processInfo.hostName
     }
 }
 

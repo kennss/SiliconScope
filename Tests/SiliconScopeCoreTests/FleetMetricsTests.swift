@@ -1,7 +1,7 @@
 //
 //  File:      FleetMetricsTests.swift
 //  Created:   2026-07-21
-//  Updated:   2026-07-24
+//  Updated:   2027-01-02
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Pins that MachineMetrics decodes each agent's JSON byte-for-byte, and that a Mac
 //             payload maps into the synthesized dashboard snapshot correctly. Both fixtures are
@@ -18,7 +18,7 @@ final class FleetMetricsTests: XCTestCase {
     // Real capture from `ssh kennt@… /tmp/sscope-agent` (agent v0.1.0), lightly trimmed.
     private let sampleJSON = #"""
     {
-      "machineId": "23d59cc72e374700b31875eebdd7030d",
+      "machineId": "0123456789abcdef0123456789abcdef",
       "hostname": "kennt-Ubuntu",
       "os": "Ubuntu 24.04.4 LTS",
       "kind": "linux",
@@ -43,7 +43,7 @@ final class FleetMetricsTests: XCTestCase {
 
     func testDecodesRealAgentJSON() throws {
         let m = try JSONDecoder().decode(MachineMetrics.self, from: Data(sampleJSON.utf8))
-        XCTAssertEqual(m.machineId, "23d59cc72e374700b31875eebdd7030d")
+        XCTAssertEqual(m.machineId, "0123456789abcdef0123456789abcdef")
         XCTAssertEqual(m.hostname, "kennt-Ubuntu")
         XCTAssertEqual(m.kind, "linux")
         XCTAssertEqual(m.id, m.machineId)                     // Identifiable

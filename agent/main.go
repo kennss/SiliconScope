@@ -1,7 +1,7 @@
 //
 //  File:      main.go
 //  Created:   2026-07-21
-//  Updated:   2027-01-01
+//  Updated:   2027-01-02
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  SiliconScope fleet agent (Linux, Windows). Prints ONE MachineMetrics JSON to stdout,
 //             or with --serve answers GET /metrics over TLS with a bearer token and advertises
@@ -34,7 +34,7 @@ import (
 	"github.com/kennss/SiliconScope/agent/collect"
 )
 
-const agentVersion = "1.7.0"
+const agentVersion = "1.7.1"
 
 func main() {
 	serve := flag.String("serve", "", "run an HTTPS server on this addr (e.g. :7799) exposing GET /metrics (token-protected), instead of printing one snapshot and exiting")
@@ -125,30 +125,33 @@ func runServer(addr string, collector *collect.Collector) {
 }
 
 // registerMDNS advertises "_sscope-agent._tcp" so the Mac aggregator discovers this machine via
-// Bonjour/mDNS — no hardcoded IP/port. TXT records carry a summary (host/gpu/os/id/ver) plus the
-// TLS fingerprint (fp) + secure=1 so a discovered-but-unpaired card can render and the Mac can
-// TOFU-pin the cert before any authenticated fetch. Returns nil on failure (advertise skipped).
+// Bonjour/mDNS — no hardcoded IP/port. Returns nil on failure (advertise skipped).
 func registerMDNS(port int, fingerprint string, collector *collect.Collector) *zeroconf.Server {
 	if port <= 0 {
 		return nil
 	}
 	s := collector.Collect(context.Background())
-	gpu := "-"
-	if len(s.GPUs) > 0 {
-		gpu = s.GPUs[0].Name
-	}
-	txt := []string{
-		"host=" + s.Hostname, "gpu=" + gpu, "os=" + s.OS,
-		"id=" + s.MachineID, "ver=" + agentVersion,
-		"secure=1", "fp=" + fingerprint,
-	}
-	server, err := zeroconf.Register(s.Hostname, "_sscope-agent._tcp", "local.", port, txt, nil)
+	server, err := zeroconf.Register(s.Hostname, "_sscope-agent._tcp", "local.", port, txtRecords(s, fingerprint), nil)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mDNS register failed:", err)
 		return nil
 	}
 	fmt.Fprintf(os.Stderr, "sscope-agent advertising via mDNS (_sscope-agent._tcp on :%d)\n", port)
 	return server
+}
+
+// txtRecords is what the advertisement says besides name and port: a summary (host/gpu/os/ver), so a
+// discovered-but-unpaired machine can be described, and the TLS fingerprint (fp) + secure=1. Anyone
+// on the network can read it without the token, so the machine id is left out.
+func txtRecords(s collect.MachineMetrics, fingerprint string) []string {
+	gpu := "-"
+	if len(s.GPUs) > 0 {
+		gpu = s.GPUs[0].Name
+	}
+	return []string{
+		"host=" + s.Hostname, "gpu=" + gpu, "os=" + s.OS, "ver=" + agentVersion,
+		"secure=1", "fp=" + fingerprint,
+	}
 }
 
 // portFromAddr extracts the numeric port from a listen addr like ":7799" or "0.0.0.0:7799".

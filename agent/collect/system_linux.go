@@ -3,7 +3,7 @@
 //
 //  File:      system_linux.go
 //  Created:   2026-09-11
-//  Updated:   2026-10-19
+//  Updated:   2027-01-02
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  Linux CPU, memory, disk and machine identity readers (moved from the agent's
 //             metrics_linux.go).
@@ -135,7 +135,8 @@ func firstLine(path string) string {
 	return strings.TrimSpace(strings.SplitN(string(b), "\n", 2)[0])
 }
 
-func machineID() string {
+// systemID is the identifier the system gave this machine. Confidential: send publishedID of it.
+func systemID() string {
 	if id := strings.TrimSpace(readFile("/etc/machine-id")); id != "" {
 		return id
 	}

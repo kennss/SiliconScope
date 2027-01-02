@@ -3,7 +3,7 @@
 //
 //  File:      collector.go
 //  Created:   2026-10-19
-//  Updated:   2027-01-01
+//  Updated:   2027-01-02
 //  Developer: Kennt Kim / Calida Lab
 //  Overview:  The Collector: one sample of the machine, and what it remembers between samples. The
 //             NVIDIA GPU readers (nvidia-smi) and the Ollama reader live here too, moved from the
@@ -69,7 +69,7 @@ func (c *Collector) Close() {
 // the nvidia-smi calls.
 func (c *Collector) Collect(ctx context.Context) MachineMetrics {
 	return MachineMetrics{
-		MachineID:    machineID(),
+		MachineID:    publishedID(systemID()),
 		Hostname:     hostname(),
 		OS:           osPrettyName(),
 		Kind:         machineKind,
