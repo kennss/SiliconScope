@@ -180,7 +180,8 @@ Right-click a machine in the sidebar:
   on the LAN keeps advertising itself, so it goes into **N removed** at the bottom of the sidebar,
   from where you can bring it back. Adding it again by link brings it back too.
 
-**Change a machine's token** (for example after it was pasted somewhere it shouldn't have been):
+**Change a machine's token** (for example when a phone that was paired with it is lost, or after the
+token was pasted somewhere it shouldn't have been):
 
 ```sh
 # Linux
@@ -191,9 +192,14 @@ sudo cat /var/lib/sscope-agent/token
 rm ~/Library/Application\ Support/SiliconScope/agent/token
 launchctl kickstart -k gui/$(id -u)/ai.calidalab.sscope-agent
 ~/.local/bin/sscope-agent-mac --print-token
+
+# A Mac shared from the app: afterwards turn Share this Mac to Fleet off and on in Settings
+rm ~/Library/Application\ Support/SiliconScope/agent-app/token
 ```
 
-The machine turns *pairing required* in the app; click **Pair…** and enter the new token.
+The old token stops working for everyone who had it. The machine turns *pairing required* in each app
+that was paired with it, the lost phone's included; on the ones you keep, click **Pair…** and enter the
+new token.
 
 **Remove an agent** — run the installer with `--uninstall` on that machine. It stops the service
 and deletes the binary, token, certificate and keychain. Then remove the machine in the app.
