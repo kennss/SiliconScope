@@ -1,0 +1,1208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/kennss/SiliconScope/main/docs/fleet-protocol.schema.json",
+  "$comment": "File: fleet-protocol.schema.json. Created: 2027-01-02. Updated: 2027-01-02. Developer: Kennt Kim / Calida Lab. What a SiliconScope agent answers to GET /metrics. The tables in fleet-protocol.md are written from this file, and tests hold the Swift and Go types to it: FleetProtocolTests.swift and agent/protocol_test.go. A property that is not in `required` may be absent, which means \"not reported\". Unknown properties are allowed on purpose: agents gain fields. x-sentBy names the agents that send the property.",
+  "title": "SiliconScope fleet: one machine's metrics",
+  "description": "What `GET /metrics` returns: one machine, one moment.",
+  "type": "object",
+  "required": [
+    "machineId",
+    "hostname",
+    "os",
+    "kind",
+    "agentVersion",
+    "ts",
+    "cpu",
+    "memory",
+    "gpus"
+  ],
+  "properties": {
+    "machineId": {
+      "type": "string",
+      "description": "Identifies the machine. Opaque: compare it, don't read anything into it. It survives a restart and a rename.",
+      "x-sentBy": "all"
+    },
+    "hostname": {
+      "type": "string",
+      "description": "The machine's name for people. On a Mac, the computer name.",
+      "x-sentBy": "all"
+    },
+    "os": {
+      "type": "string",
+      "description": "For example `macOS 27.2.1` or `Ubuntu 24.04.5 LTS`.",
+      "x-sentBy": "all"
+    },
+    "kind": {
+      "type": "string",
+      "description": "`mac`, `linux` or `windows`.",
+      "x-sentBy": "all"
+    },
+    "agentVersion": {
+      "type": "string",
+      "description": "The agent's own version. The Mac agent, the Mac app sharing its own Mac, and the Linux and Windows agent are each numbered separately, so don't compare them with each other.",
+      "x-sentBy": "all"
+    },
+    "ts": {
+      "type": "integer",
+      "description": "When the sample was taken, unix time in milliseconds, by the machine's own clock.",
+      "x-sentBy": "all"
+    },
+    "cpu": {
+      "$ref": "#/$defs/cpu",
+      "description": "The processor.",
+      "x-sentBy": "all"
+    },
+    "memory": {
+      "$ref": "#/$defs/memory",
+      "description": "Physical memory.",
+      "x-sentBy": "all"
+    },
+    "gpus": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/gpu"
+      },
+      "description": "One per GPU, `[]` when there is none the agent can read.",
+      "x-sentBy": "all"
+    },
+    "disks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/disk"
+      },
+      "description": "Local file systems. A Mac sends its boot volume only. Windows sends `[]`: its disks aren't read yet.",
+      "x-sentBy": "all"
+    },
+    "thermal": {
+      "$ref": "#/$defs/thermal",
+      "description": "Temperatures, and on a Mac thermal pressure and fans. Absent where the system exposes no sensor, such as a virtual machine.",
+      "x-sentBy": "Mac, Linux"
+    },
+    "io": {
+      "$ref": "#/$defs/io",
+      "description": "Disk and network traffic.",
+      "x-sentBy": "Mac"
+    },
+    "battery": {
+      "$ref": "#/$defs/battery",
+      "description": "Absent on a Mac without a battery.",
+      "x-sentBy": "Mac"
+    },
+    "processes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/process"
+      },
+      "description": "The 25 busiest processes by CPU and the 25 largest by memory, as one list without duplicates.",
+      "x-sentBy": "Mac"
+    },
+    "aiRuntime": {
+      "$ref": "#/$defs/aiRuntime",
+      "description": "The AI runtimes running, and the models they have loaded.",
+      "x-sentBy": "Mac"
+    },
+    "llm": {
+      "$ref": "#/$defs/llm",
+      "description": "What a local model server reports. On a Mac only the rate; its models are in `aiRuntime`.",
+      "x-sentBy": "all"
+    },
+    "containers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/container"
+      },
+      "description": "Running Docker containers. Absent when the agent can't read Docker.",
+      "x-sentBy": "Linux"
+    },
+    "comfyui": {
+      "$ref": "#/$defs/comfyui",
+      "description": "A ComfyUI server's queue, while one is running.",
+      "x-sentBy": "Linux"
+    },
+    "apple": {
+      "$ref": "#/$defs/apple",
+      "description": "What only Apple Silicon has: the Neural Engine, the Media Engine, power by part and memory bandwidth.",
+      "x-sentBy": "Apple Silicon"
+    },
+    "tailnetAddress": {
+      "type": "string",
+      "description": "Where the machine is reached over Tailscale, as `host:port`. See [Away from home](#away-from-home).",
+      "x-sentBy": "all"
+    }
+  },
+  "$defs": {
+    "cpu": {
+      "type": "object",
+      "required": [
+        "cores",
+        "usagePercent",
+        "loadAvg1"
+      ],
+      "properties": {
+        "cores": {
+          "type": "integer",
+          "description": "Logical cores.",
+          "x-sentBy": "all"
+        },
+        "usagePercent": {
+          "type": "number",
+          "description": "The whole processor, 0 to 100.",
+          "x-sentBy": "all"
+        },
+        "loadAvg1": {
+          "type": "number",
+          "description": "One-minute load average. Always 0 on Windows, which has none.",
+          "x-sentBy": "all"
+        },
+        "model": {
+          "type": "string",
+          "description": "For example `Apple M1 Max`.",
+          "x-sentBy": "all"
+        },
+        "eUsagePercent": {
+          "type": "number",
+          "description": "The efficiency cores, 0 to 100.",
+          "x-sentBy": "Mac"
+        },
+        "pUsagePercent": {
+          "type": "number",
+          "description": "The performance cores, 0 to 100.",
+          "x-sentBy": "Mac"
+        },
+        "eFreqMHz": {
+          "type": "number",
+          "description": "The efficiency cores' clock now.",
+          "x-sentBy": "Mac"
+        },
+        "pFreqMHz": {
+          "type": "number",
+          "description": "The performance cores' clock now.",
+          "x-sentBy": "Mac"
+        },
+        "eCores": {
+          "type": "integer",
+          "description": "How many efficiency cores.",
+          "x-sentBy": "Mac"
+        },
+        "pCores": {
+          "type": "integer",
+          "description": "How many performance cores.",
+          "x-sentBy": "Mac"
+        },
+        "eFreqsMHz": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The clock steps the efficiency cores can run at, lowest first.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "pFreqsMHz": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The clock steps the performance cores can run at, lowest first.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "eLevelName": {
+          "type": "string",
+          "description": "What the chip calls its efficiency cores.",
+          "x-sentBy": "Mac"
+        },
+        "pLevelName": {
+          "type": "string",
+          "description": "What the chip calls its performance cores. Not always \"Performance\": an M5 Max says \"Super\".",
+          "x-sentBy": "Mac"
+        }
+      }
+    },
+    "memory": {
+      "description": "On a Mac, `usedBytes` is wired + active + compressed. On Linux and Windows it is total minus available.",
+      "type": "object",
+      "required": [
+        "totalBytes",
+        "usedBytes",
+        "availableBytes"
+      ],
+      "properties": {
+        "totalBytes": {
+          "type": "integer",
+          "description": "Installed memory.",
+          "x-sentBy": "all"
+        },
+        "usedBytes": {
+          "type": "integer",
+          "description": "In use.",
+          "x-sentBy": "all"
+        },
+        "availableBytes": {
+          "type": "integer",
+          "description": "Not in use.",
+          "x-sentBy": "all"
+        },
+        "wiredBytes": {
+          "type": "integer",
+          "description": "Memory that can't be moved or compressed.",
+          "x-sentBy": "Mac"
+        },
+        "activeBytes": {
+          "type": "integer",
+          "description": "Recently used memory.",
+          "x-sentBy": "Mac"
+        },
+        "compressedBytes": {
+          "type": "integer",
+          "description": "Held by the compressor.",
+          "x-sentBy": "Mac"
+        },
+        "appMemoryBytes": {
+          "type": "integer",
+          "description": "App Memory, as Activity Monitor counts it.",
+          "x-sentBy": "Mac"
+        },
+        "cachedFilesBytes": {
+          "type": "integer",
+          "description": "Cached Files, as Activity Monitor counts it.",
+          "x-sentBy": "Mac"
+        },
+        "swapUsedBytes": {
+          "type": "integer",
+          "description": "Swap in use.",
+          "x-sentBy": "Mac"
+        },
+        "swapTotalBytes": {
+          "type": "integer",
+          "description": "Swap allocated.",
+          "x-sentBy": "Mac"
+        },
+        "pressure": {
+          "type": "string",
+          "description": "`normal`, `warning` or `critical`.",
+          "x-sentBy": "Mac"
+        }
+      }
+    },
+    "gpu": {
+      "description": "On Linux and Windows, an NVIDIA card as its driver reports it. On Apple Silicon, the built-in GPU, which shares the machine's memory. Intel Macs send none.\n\n`utilizationPercent`, `temperatureC`, `powerDrawW` and `powerLimitW` are always sent, so here **0 can mean \"not reported\"**. The other places are `apple.power` and `apple.bandwidth`; each says so below.",
+      "type": "object",
+      "required": [
+        "index",
+        "name",
+        "driver",
+        "vramTotalBytes",
+        "vramUsedBytes",
+        "utilizationPercent",
+        "temperatureC",
+        "powerDrawW",
+        "powerLimitW",
+        "processes"
+      ],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "description": "The card's position. It can shift when a card is added or removed.",
+          "x-sentBy": "all"
+        },
+        "uuid": {
+          "type": "string",
+          "description": "The driver's identifier for the card. It stays with the card.",
+          "x-sentBy": "Linux, Windows"
+        },
+        "name": {
+          "type": "string",
+          "description": "For example `NVIDIA GeForce RTX 3090`.",
+          "x-sentBy": "all"
+        },
+        "driver": {
+          "type": "string",
+          "description": "Driver version. `Apple` on a Mac.",
+          "x-sentBy": "all"
+        },
+        "vramTotalBytes": {
+          "type": "integer",
+          "description": "The card's memory. On a Mac, all of the machine's memory.",
+          "x-sentBy": "all"
+        },
+        "vramUsedBytes": {
+          "type": "integer",
+          "description": "In use on the card. On a Mac, what the GPU is using.",
+          "x-sentBy": "all"
+        },
+        "utilizationPercent": {
+          "type": "number",
+          "description": "0 to 100.",
+          "x-sentBy": "all"
+        },
+        "temperatureC": {
+          "type": "number",
+          "description": "In °C.",
+          "x-sentBy": "all"
+        },
+        "powerDrawW": {
+          "type": "number",
+          "description": "In watts.",
+          "x-sentBy": "all"
+        },
+        "powerLimitW": {
+          "type": "number",
+          "description": "The power cap in watts. Always 0 on a Mac, which has none.",
+          "x-sentBy": "all"
+        },
+        "processes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/gpuProcess"
+          },
+          "description": "What is using the card. Always `[]` on a Mac.",
+          "x-sentBy": "all"
+        },
+        "freqMHz": {
+          "type": "number",
+          "description": "The GPU's clock now.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "memUtilPercent": {
+          "type": "number",
+          "description": "How busy the memory controller is, 0 to 100.",
+          "x-sentBy": "Linux, Windows"
+        },
+        "smClockMHz": {
+          "type": "number",
+          "description": "The card's core clock now.",
+          "x-sentBy": "Linux, Windows"
+        },
+        "smClockMaxMHz": {
+          "type": "number",
+          "description": "The highest core clock.",
+          "x-sentBy": "Linux, Windows"
+        },
+        "memClockMHz": {
+          "type": "number",
+          "description": "The memory clock now.",
+          "x-sentBy": "Linux, Windows"
+        },
+        "memClockMaxMHz": {
+          "type": "number",
+          "description": "The highest memory clock.",
+          "x-sentBy": "Linux, Windows"
+        },
+        "pstate": {
+          "type": "string",
+          "description": "Performance state, `P0` (fastest) to `P15`.",
+          "x-sentBy": "Linux, Windows"
+        },
+        "fanPercent": {
+          "type": "number",
+          "description": "Fan speed, 0 to 100.",
+          "x-sentBy": "Linux, Windows"
+        },
+        "encoderPercent": {
+          "type": "number",
+          "description": "How busy the video encoder (NVENC) is.",
+          "x-sentBy": "Linux, Windows"
+        },
+        "decoderPercent": {
+          "type": "number",
+          "description": "How busy the video decoder (NVDEC) is.",
+          "x-sentBy": "Linux, Windows"
+        },
+        "throttleReasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What holds the clock down now: `power cap`, `thermal (driver)`, `thermal (hardware)`, `power brake`, `hardware slowdown`. `[]` when nothing does.",
+          "x-sentBy": "Linux, Windows"
+        },
+        "shutdownTempC": {
+          "type": "number",
+          "description": "The card turns itself off at this temperature.",
+          "x-sentBy": "Linux, Windows"
+        },
+        "slowdownTempC": {
+          "type": "number",
+          "description": "The card slows itself down at this temperature.",
+          "x-sentBy": "Linux, Windows"
+        },
+        "maxOperatingTempC": {
+          "type": "number",
+          "description": "The highest temperature the card is specified for.",
+          "x-sentBy": "Linux, Windows"
+        },
+        "targetTempC": {
+          "type": "number",
+          "description": "The temperature its fan control aims for.",
+          "x-sentBy": "Linux, Windows"
+        }
+      }
+    },
+    "gpuProcess": {
+      "type": "object",
+      "required": [
+        "pid",
+        "name",
+        "vramBytes"
+      ],
+      "properties": {
+        "pid": {
+          "type": "integer",
+          "description": "Process id.",
+          "x-sentBy": "Linux, Windows"
+        },
+        "name": {
+          "type": "string",
+          "description": "The program, usually with its path: `/home/me/ComfyUI/venv/bin/python`.",
+          "x-sentBy": "Linux, Windows"
+        },
+        "vramBytes": {
+          "type": "integer",
+          "description": "The card's memory it holds.",
+          "x-sentBy": "Linux, Windows"
+        },
+        "kind": {
+          "type": "string",
+          "description": "`compute`, `graphics` or `compute+graphics`.",
+          "x-sentBy": "Linux, Windows"
+        },
+        "utilizationPercent": {
+          "type": "number",
+          "description": "Its share of the card in the driver's last sampling window. 0 = idle in that window.",
+          "x-sentBy": "Linux"
+        },
+        "memUtilPercent": {
+          "type": "number",
+          "description": "The same for the memory controller.",
+          "x-sentBy": "Linux"
+        },
+        "container": {
+          "type": "string",
+          "description": "The Docker container it runs in. Absent for a process on the host.",
+          "x-sentBy": "Linux"
+        },
+        "script": {
+          "type": "string",
+          "description": "The Python script it runs, for example `train.py`.",
+          "x-sentBy": "Linux"
+        },
+        "user": {
+          "type": "string",
+          "description": "The account it runs as: a name, or the number when the name isn't known.",
+          "x-sentBy": "Linux"
+        }
+      }
+    },
+    "disk": {
+      "description": "Used space is `totalBytes` minus `freeBytes`.",
+      "type": "object",
+      "required": [
+        "mount",
+        "totalBytes",
+        "freeBytes"
+      ],
+      "properties": {
+        "mount": {
+          "type": "string",
+          "description": "Where it is mounted, for example `/home`.",
+          "x-sentBy": "Mac, Linux"
+        },
+        "totalBytes": {
+          "type": "integer",
+          "description": "Capacity.",
+          "x-sentBy": "Mac, Linux"
+        },
+        "freeBytes": {
+          "type": "integer",
+          "description": "Free space.",
+          "x-sentBy": "Mac, Linux"
+        },
+        "fsType": {
+          "type": "string",
+          "description": "For example `ext4`.",
+          "x-sentBy": "Linux"
+        },
+        "network": {
+          "type": "boolean",
+          "description": "True for a file system on another machine.",
+          "x-sentBy": "not sent yet"
+        },
+        "unresponsive": {
+          "type": "boolean",
+          "description": "True when that other machine isn't answering. The sizes are then 0 and mean unknown.",
+          "x-sentBy": "not sent yet"
+        }
+      }
+    },
+    "io": {
+      "description": "Averages since the previous sample.",
+      "type": "object",
+      "required": [],
+      "properties": {
+        "diskReadBytesPerSec": {
+          "type": "number",
+          "description": "Read from disk.",
+          "x-sentBy": "Mac"
+        },
+        "diskWriteBytesPerSec": {
+          "type": "number",
+          "description": "Written to disk.",
+          "x-sentBy": "Mac"
+        },
+        "netDownBytesPerSec": {
+          "type": "number",
+          "description": "Received.",
+          "x-sentBy": "Mac"
+        },
+        "netUpBytesPerSec": {
+          "type": "number",
+          "description": "Sent.",
+          "x-sentBy": "Mac"
+        }
+      }
+    },
+    "thermal": {
+      "description": "Use `cpuCelsius` as sent rather than working it out from `sensors`: the agent leaves out sensors it knows to be wrong.",
+      "type": "object",
+      "required": [
+        "sensors"
+      ],
+      "properties": {
+        "pressure": {
+          "type": "string",
+          "description": "macOS's own judgement: `nominal`, `fair`, `serious` or `critical`. `unknown` when it couldn't be read.",
+          "x-sentBy": "Mac"
+        },
+        "cpuCelsius": {
+          "type": "number",
+          "description": "The processor. On a Mac the average of its sensors, on Linux the package.",
+          "x-sentBy": "Mac, Linux"
+        },
+        "cpuMaxCelsius": {
+          "type": "number",
+          "description": "The hottest of the processor's sensors.",
+          "x-sentBy": "Mac, Linux"
+        },
+        "gpuCelsius": {
+          "type": "number",
+          "description": "The GPU. NVIDIA cards have theirs in `gpus`.",
+          "x-sentBy": "Mac"
+        },
+        "batteryCelsius": {
+          "type": "number",
+          "description": "The battery.",
+          "x-sentBy": "Mac"
+        },
+        "sensors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sensorGroup"
+          },
+          "description": "Every sensor, by what it measures.",
+          "x-sentBy": "Mac, Linux"
+        },
+        "fanRPMs": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "One per fan. `[]` on a Mac without fans.",
+          "x-sentBy": "Mac"
+        }
+      }
+    },
+    "sensorGroup": {
+      "type": "object",
+      "required": [
+        "category",
+        "sensors"
+      ],
+      "properties": {
+        "category": {
+          "type": "string",
+          "description": "`CPU`, `GPU`, `Memory`, `Battery` or `Other`.",
+          "x-sentBy": "Mac, Linux"
+        },
+        "sensors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sensor"
+          },
+          "description": "The sensors in the group.",
+          "x-sentBy": "Mac, Linux"
+        }
+      }
+    },
+    "sensor": {
+      "type": "object",
+      "required": [
+        "rawName",
+        "name",
+        "celsius"
+      ],
+      "properties": {
+        "rawName": {
+          "type": "string",
+          "description": "The system's own name, for example `Tp01` or `coretemp/temp1`. Two sensors can have the same one.",
+          "x-sentBy": "Mac, Linux"
+        },
+        "name": {
+          "type": "string",
+          "description": "A name for people, for example `P-Core 1`.",
+          "x-sentBy": "Mac, Linux"
+        },
+        "celsius": {
+          "type": "number",
+          "description": "The reading.",
+          "x-sentBy": "Mac, Linux"
+        }
+      }
+    },
+    "battery": {
+      "type": "object",
+      "required": [
+        "percent",
+        "isCharging",
+        "isPluggedIn"
+      ],
+      "properties": {
+        "percent": {
+          "type": "number",
+          "description": "Charge, 0 to 100.",
+          "x-sentBy": "Mac"
+        },
+        "isCharging": {
+          "type": "boolean",
+          "x-sentBy": "Mac"
+        },
+        "isPluggedIn": {
+          "type": "boolean",
+          "x-sentBy": "Mac"
+        }
+      }
+    },
+    "process": {
+      "type": "object",
+      "required": [
+        "pid",
+        "name",
+        "cpuPercent",
+        "memoryBytes"
+      ],
+      "properties": {
+        "pid": {
+          "type": "integer",
+          "description": "Process id.",
+          "x-sentBy": "Mac"
+        },
+        "name": {
+          "type": "string",
+          "description": "The name only, never its path or arguments.",
+          "x-sentBy": "Mac"
+        },
+        "cpuPercent": {
+          "type": "number",
+          "description": "100 is one core fully used, so it can go above 100.",
+          "x-sentBy": "Mac"
+        },
+        "memoryBytes": {
+          "type": "integer",
+          "description": "Memory in use.",
+          "x-sentBy": "Mac"
+        }
+      }
+    },
+    "aiRuntime": {
+      "type": "object",
+      "required": [
+        "processes"
+      ],
+      "properties": {
+        "processes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/runtimeProcess"
+          },
+          "description": "The runtimes found running.",
+          "x-sentBy": "Mac"
+        },
+        "api": {
+          "$ref": "#/$defs/runtimeAPI",
+          "description": "What the main one answered. Absent when it wasn't asked.",
+          "x-sentBy": "Mac"
+        }
+      }
+    },
+    "runtimeProcess": {
+      "type": "object",
+      "required": [
+        "pid",
+        "kind",
+        "cpuPercent",
+        "memoryBytes"
+      ],
+      "properties": {
+        "pid": {
+          "type": "integer",
+          "description": "Process id.",
+          "x-sentBy": "Mac"
+        },
+        "kind": {
+          "type": "string",
+          "description": "Which runtime, for example `ollama`, `llamaCpp`, `lmStudio` or `mlx`. New ones are added often.",
+          "x-sentBy": "Mac"
+        },
+        "cpuPercent": {
+          "type": "number",
+          "description": "100 is one core fully used.",
+          "x-sentBy": "Mac"
+        },
+        "memoryBytes": {
+          "type": "integer",
+          "description": "Memory in use.",
+          "x-sentBy": "Mac"
+        }
+      }
+    },
+    "runtimeAPI": {
+      "type": "object",
+      "required": [
+        "status",
+        "models"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "description": "`ok`, `runningNoServer` (it runs but doesn't answer), `apiNotApplicable` (it has no server) or `unreachable`.",
+          "x-sentBy": "Mac"
+        },
+        "source": {
+          "type": "string",
+          "description": "Which runtime answered, named as in `kind`.",
+          "x-sentBy": "Mac"
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/runtimeModel"
+          },
+          "description": "The models it has loaded.",
+          "x-sentBy": "Mac"
+        },
+        "tokensPerSec": {
+          "type": "number",
+          "description": "Its own count, where it publishes one.",
+          "x-sentBy": "Mac"
+        }
+      }
+    },
+    "runtimeModel": {
+      "type": "object",
+      "required": [
+        "name",
+        "sizeBytes",
+        "sizeVRAMBytes"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "For example `gemma4:26b`.",
+          "x-sentBy": "Mac"
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "description": "Its size. 0 when the runtime doesn't say.",
+          "x-sentBy": "Mac"
+        },
+        "sizeVRAMBytes": {
+          "type": "integer",
+          "description": "The part the GPU holds. 0 when the runtime doesn't say.",
+          "x-sentBy": "Mac"
+        },
+        "parameterSize": {
+          "type": "string",
+          "description": "For example `25.8B`.",
+          "x-sentBy": "Mac"
+        },
+        "quantization": {
+          "type": "string",
+          "description": "For example `Q4_K_M`.",
+          "x-sentBy": "Mac"
+        },
+        "contextLength": {
+          "type": "integer",
+          "description": "In tokens.",
+          "x-sentBy": "Mac"
+        }
+      }
+    },
+    "llm": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "ollama": {
+          "$ref": "#/$defs/ollama",
+          "description": "The Ollama server, when there is one.",
+          "x-sentBy": "Linux, Windows"
+        },
+        "rate": {
+          "$ref": "#/$defs/tokenRate",
+          "description": "The last measured speed of a model server that publishes it. Ollama doesn't.",
+          "x-sentBy": "all"
+        }
+      }
+    },
+    "ollama": {
+      "type": "object",
+      "required": [
+        "running",
+        "models",
+        "loaded"
+      ],
+      "properties": {
+        "running": {
+          "type": "boolean",
+          "description": "Whether the server answers.",
+          "x-sentBy": "Linux, Windows"
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ollamaModel"
+          },
+          "description": "The models it has.",
+          "x-sentBy": "Linux, Windows"
+        },
+        "loaded": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ollamaModel"
+          },
+          "description": "The ones in memory now.",
+          "x-sentBy": "Linux, Windows"
+        }
+      }
+    },
+    "ollamaModel": {
+      "type": "object",
+      "required": [
+        "name",
+        "sizeBytes"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "For example `gemma4:12b`.",
+          "x-sentBy": "Linux, Windows"
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "description": "Its size.",
+          "x-sentBy": "Linux, Windows"
+        }
+      }
+    },
+    "tokenRate": {
+      "description": "A runtime reports a speed once a generation is done, so this is always about the past. Show `measuredAt` with it.",
+      "type": "object",
+      "required": [
+        "tokensPerSec",
+        "source",
+        "measuredAt"
+      ],
+      "properties": {
+        "tokensPerSec": {
+          "type": "number",
+          "description": "Tokens per second.",
+          "x-sentBy": "all"
+        },
+        "source": {
+          "type": "string",
+          "description": "`llama.cpp` or `lmstudio`.",
+          "x-sentBy": "all"
+        },
+        "model": {
+          "type": "string",
+          "description": "The model, when known.",
+          "x-sentBy": "all"
+        },
+        "measuredAt": {
+          "type": "integer",
+          "description": "Unix time in milliseconds.",
+          "x-sentBy": "all"
+        },
+        "ttftSec": {
+          "type": "number",
+          "description": "Seconds to the first token, when the runtime says.",
+          "x-sentBy": "all"
+        }
+      }
+    },
+    "container": {
+      "type": "object",
+      "required": [
+        "name",
+        "image",
+        "state",
+        "status"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The container's name.",
+          "x-sentBy": "Linux"
+        },
+        "image": {
+          "type": "string",
+          "description": "The image it runs.",
+          "x-sentBy": "Linux"
+        },
+        "state": {
+          "type": "string",
+          "description": "Docker's word for it, for example `running`.",
+          "x-sentBy": "Linux"
+        },
+        "status": {
+          "type": "string",
+          "description": "Docker's sentence, for example `Up 4 minutes (healthy)`.",
+          "x-sentBy": "Linux"
+        },
+        "restartCount": {
+          "type": "integer",
+          "description": "How often Docker restarted it by itself. A container that keeps crashing still reads `running`.",
+          "x-sentBy": "Linux"
+        }
+      }
+    },
+    "comfyui": {
+      "type": "object",
+      "required": [
+        "port",
+        "running",
+        "pending"
+      ],
+      "properties": {
+        "version": {
+          "type": "string",
+          "description": "ComfyUI's version.",
+          "x-sentBy": "Linux"
+        },
+        "port": {
+          "type": "integer",
+          "description": "The port it listens on.",
+          "x-sentBy": "Linux"
+        },
+        "running": {
+          "type": "integer",
+          "description": "Jobs being worked on.",
+          "x-sentBy": "Linux"
+        },
+        "pending": {
+          "type": "integer",
+          "description": "Jobs waiting.",
+          "x-sentBy": "Linux"
+        }
+      }
+    },
+    "apple": {
+      "description": "The peaks are the highest values the agent has seen, and they fall slowly again. They are there to scale a bar.",
+      "type": "object",
+      "required": [
+        "chip",
+        "aneWatts",
+        "anePeakWatts",
+        "mediaGBs",
+        "mediaPeakGBs",
+        "socWatts",
+        "power",
+        "bandwidth",
+        "fanRPMs"
+      ],
+      "properties": {
+        "chip": {
+          "type": "string",
+          "description": "The same as `cpu.model`.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "aneWatts": {
+          "type": "number",
+          "description": "The Neural Engine's power.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "anePeakWatts": {
+          "type": "number",
+          "description": "Its peak.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "aneActiveFraction": {
+          "type": "number",
+          "description": "How much of the time the Neural Engine was active, **0 to 1**.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "mediaGBs": {
+          "type": "number",
+          "description": "The Media Engine's memory traffic in GB/s.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "mediaPeakGBs": {
+          "type": "number",
+          "description": "Its peak.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "socWatts": {
+          "type": "number",
+          "description": "The whole chip's power.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "power": {
+          "$ref": "#/$defs/power",
+          "description": "Power by part.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "bandwidth": {
+          "$ref": "#/$defs/bandwidth",
+          "description": "Memory traffic by part.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "fanRPMs": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "For older viewers. Use `thermal.fanRPMs`, which can tell \"no fans\" from \"not read\".",
+          "x-sentBy": "Apple Silicon"
+        },
+        "gpuFreqsMHz": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The clock steps the GPU can run at, lowest first.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "gpuClockPeakMHz": {
+          "type": "number",
+          "description": "The GPU clock's peak.",
+          "x-sentBy": "Apple Silicon"
+        }
+      }
+    },
+    "power": {
+      "description": "In watts. On macOS 27 the counters behind these refresh slowly, so look at `windowSeconds` before showing them: absent means the values are live, a number above 0 means an average over that many seconds, and **0 means not known yet, and the watts are 0 with it**.",
+      "type": "object",
+      "required": [
+        "cpuWatts",
+        "eCpuWatts",
+        "pCpuWatts",
+        "gpuWatts",
+        "aneWatts",
+        "dramWatts"
+      ],
+      "properties": {
+        "cpuWatts": {
+          "type": "number",
+          "description": "All CPU cores.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "eCpuWatts": {
+          "type": "number",
+          "description": "The efficiency cores.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "pCpuWatts": {
+          "type": "number",
+          "description": "The performance cores.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "gpuWatts": {
+          "type": "number",
+          "description": "The GPU.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "aneWatts": {
+          "type": "number",
+          "description": "The Neural Engine.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "dramWatts": {
+          "type": "number",
+          "description": "The memory.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "windowSeconds": {
+          "type": "number",
+          "description": "How the values were measured, see above.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "gpuWindowSeconds": {
+          "type": "number",
+          "description": "The same for `gpuWatts`, when it is read on its own clock. Absent: `windowSeconds` counts for it too.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "systemWatts": {
+          "type": "number",
+          "description": "The whole Mac, measured separately. Sent when the values above aren't live.",
+          "x-sentBy": "Apple Silicon"
+        }
+      }
+    },
+    "bandwidth": {
+      "description": "In GB/s. Some chips only tell the total: the parts are then all 0 while `totalGBs` isn't, and mean \"not known\".",
+      "type": "object",
+      "required": [
+        "cpuGBs",
+        "gpuGBs",
+        "mediaGBs",
+        "otherGBs",
+        "totalGBs",
+        "isEstimated"
+      ],
+      "properties": {
+        "cpuGBs": {
+          "type": "number",
+          "description": "The CPU.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "gpuGBs": {
+          "type": "number",
+          "description": "The GPU.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "mediaGBs": {
+          "type": "number",
+          "description": "The Media Engine.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "aneGBs": {
+          "type": "number",
+          "description": "The Neural Engine. Absent: it is inside `otherGBs`.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "otherGBs": {
+          "type": "number",
+          "description": "Everything else: display, storage and so on.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "totalGBs": {
+          "type": "number",
+          "description": "All of it.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "isEstimated": {
+          "type": "boolean",
+          "description": "True when the chip reports ranges instead of exact counts.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "totalPeakGBs": {
+          "type": "number",
+          "description": "The total's peak.",
+          "x-sentBy": "Apple Silicon"
+        },
+        "belowGBs": {
+          "type": "number",
+          "description": "The total is only known to be below this. `totalGBs` is 0 then.",
+          "x-sentBy": "Apple Silicon"
+        }
+      }
+    }
+  }
+}
