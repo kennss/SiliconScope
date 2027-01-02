@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="252" height="64" viewBox="0 0 252 64" role="img" aria-label="iPhone and iPad">
+  <title>iPhone and iPad</title>
+  <rect x="1" y="1" width="250" height="62" rx="12" fill="#30363d" stroke="#6e7681" stroke-width="1.5"/>
+  <g fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M44 21v-3a4 4 0 0 0-4-4H22a4 4 0 0 0-4 4v28a4 4 0 0 0 4 4h11"/><rect x="38" y="26" width="15" height="24" rx="3.5"/><path d="M44 45.500h3"/></g>
+  <g fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+    <text x="64" y="30" font-size="19" font-weight="600">iPhone and iPad</text>
+    <text x="64" y="49" font-size="13" fill-opacity="0.85">iOS 15 or later · TestFlight</text>
+  </g>
+</svg>

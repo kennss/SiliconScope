@@ -3,6 +3,7 @@
 [English](README.md) · [Deutsch](README.de.md) · [简体中文](README.zh-CN.md) · **繁體中文** · [日本語](README.ja.md) · [한국어](README.ko.md)
 
 <a href="https://github.com/kennss/SiliconScope/releases/latest/download/SiliconScope.dmg"><img src="docs/img/download-mac.svg" height="64" alt="下載 Mac 版 SiliconScope"></a>&nbsp;
+<a href="https://testflight.apple.com/join/EhqYGfw2"><img src="docs/img/download-ios.svg" height="64" alt="透過 TestFlight 取得 iPhone 和 iPad App"></a>&nbsp;
 <a href="https://github.com/kennss/SiliconScope/releases/download/v5.0.0/SiliconScope-Android-0.1.0.apk"><img src="docs/img/download-android.svg" height="64" alt="下載 Android 應用程式"></a>
 
 已通過 Apple 公證，並會自動更新。使用 Homebrew：`brew install --cask siliconscope`
@@ -19,7 +20,7 @@
 
 **不用 `sudo`，就能看清你的 Apple Silicon Mac 到底在做什麼。** SiliconScope 是一款系統監控工具，包含原生儀表板和一整套選單列項目。除了 CPU、GPU、記憶體、功耗和溫度，它還會顯示活動監視器與終端機監控工具看不到的 **Neural Engine**、**Media Engine** 和**記憶體頻寬**。
 
-它也能照看你的其他機器。Mac、Linux GPU 主機和伺服器透過加密連線出現在同一個視窗裡，在 Android 手機上也能全部看到。
+它也能照看你的其他機器。Mac、Linux GPU 主機和伺服器透過加密連線出現在同一個視窗裡，在 iPhone、iPad 或 Android 手機上也能全部看到。
 
 *曾獲 [OWC Rocket Yard](https://eshop.macsales.com/blog/99094-siliconscope-improves-upon-macos-activity-monitor-with-apple-silicon-insights/)（美國）、[AAPL Ch.](https://applech2.com/archives/20260620-siliconscope-apple-silicon-mac-system-monitor.html)（日本）、[ifun.de](https://www.ifun.de/siliconscope-ueberwacht-apple-ki-neural-engine-und-speicher-in-echtzeit-282222/)（德國）與 [MacMagazine](https://macmagazine.com.br/post/2026/09/02/monitore-todos-os-aspectos-do-seu-mac-com-o-aplicativo-siliconscope/)（巴西）報導。*
 
@@ -35,7 +36,7 @@ brew install --cask siliconscope
 
 或者 **[⬇ 下載最新 DMG](https://github.com/kennss/SiliconScope/releases/latest/download/SiliconScope.dmg)**，打開後把 **SiliconScope** 拖到**應用程式**資料夾。App 已簽署並通過 **Apple 公證**，之後會自動更新。
 
-需要 **macOS 14 或更新版本，Apple Silicon**。另外還有 [Android 手機應用程式](#在-android-手機上查看)，以及安裝在其他機器上的小型 [agent](#fleet其他機器)。
+需要 **macOS 14 或更新版本，Apple Silicon**。另外還有 [iPhone、iPad 和 Android 應用程式](#在手機或-ipad-上查看)，以及安裝在其他機器上的小型 [agent](#fleet其他機器)。
 
 > **不支援 macOS 預覽版（Beta）。** 本專案只有一台 Mac，而且跑的是正式版，所以沒辦法在這裡重現或驗證開發者 Beta 上的問題。
 > 不過仍然歡迎回報，過去也確實幫上了忙：SiliconScope 讀取的私有 IOReport 介面，Apple 會在不同版本之間改名，越早發現改名，就能在影響所有人之前修好。只是修正會配合正式版推出，不會針對個別 Beta 版本發布。
@@ -112,7 +113,9 @@ agent 只負責回報，無法透過它更改機器上的任何東西。所有�
 
 **📖 [Fleet 使用手冊](docs/fleet.md)**（英文）：不接螢幕的 Mac、GPU 主機、不給 root 權限並透過 Tailscale 連線的雲端伺服器、Intel Mac、Windows，以及連不上時該檢查什麼。
 
-### 在 Android 手機上查看
+<a id="在-android-手機上查看"></a>
+
+### 在手機或 iPad 上查看
 
 <p align="center">
   <img src="docs/img/phone-fleet.png" width="260" alt="手機上的四台機器">
@@ -120,13 +123,17 @@ agent 只負責回報，無法透過它更改機器上的任何東西。所有�
   <img src="docs/img/phone-mac.png" width="260" alt="手機上的 Mac">
 </p>
 
-在手機上也能看到你的機器：**[⬇ 下載 APK](https://github.com/kennss/SiliconScope/releases/download/v5.0.0/SiliconScope-Android-0.1.0.apk)**（Android 7 以上）。目前是第一個測試版，只顯示 Fleet 中各台機器的目前狀態，沒有任何控制功能。
+在手機或 iPad 上也能看到你的機器：
 
-1. 在手機上打開 APK。第一次安裝時，Android 會詢問是否允許透過瀏覽器安裝應用程式。
-2. 在 Mac 的 SiliconScope（5.0 或更新版本）中打開 **Settings → Share this Mac to Fleet**，按一下 **Show QR Code**。其他已配對的機器，在 **Devices** 裡按右鍵就能找到同樣的選單。
-3. 在手機應用程式裡點 **+**，再選 **Scan QR code**。
+- **iPhone 和 iPad**：**[加入 TestFlight 測試版](https://testflight.apple.com/join/EhqYGfw2)**（iOS 15 以上）。在 iPadOS 17 以上的 iPad 上，畫面與 Mac App 相同。
+- **Android**：**[⬇ 下載 APK](https://github.com/kennss/SiliconScope/releases/download/v5.0.0/SiliconScope-Android-0.1.0.apk)**（Android 7 以上）。第一次安裝時，Android 會詢問是否允許透過瀏覽器安裝應用程式。應用程式不會自動更新，新版本請到[發布頁面](https://github.com/kennss/SiliconScope/releases)下載。
 
-手機透過你自己的網路或 Tailscale 直接連線到各台機器。應用程式不會自動更新，新版本請到[發布頁面](https://github.com/kennss/SiliconScope/releases)下載。
+兩者都是第一個測試版，只顯示 Fleet 中各台機器的目前狀態，沒有任何控制功能。
+
+1. 在 Mac 的 SiliconScope（5.0 或更新版本）中打開 **Settings → Share this Mac to Fleet**，按一下 **Show QR Code**。其他已配對的機器，在 **Devices** 裡按右鍵就能找到同樣的選單。
+2. 在應用程式裡點 **+**，再選 **Scan QR code**。
+
+應用程式透過你自己的網路或 Tailscale 直接連線到各台機器。
 
 ## 需要動手處理時：SpectaShell
 

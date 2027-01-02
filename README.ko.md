@@ -3,6 +3,7 @@
 [English](README.md) · [Deutsch](README.de.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · **한국어**
 
 <a href="https://github.com/kennss/SiliconScope/releases/latest/download/SiliconScope.dmg"><img src="docs/img/download-mac.svg" height="64" alt="Mac용 SiliconScope 다운로드"></a>&nbsp;
+<a href="https://testflight.apple.com/join/EhqYGfw2"><img src="docs/img/download-ios.svg" height="64" alt="TestFlight에서 iPhone·iPad 앱 받기"></a>&nbsp;
 <a href="https://github.com/kennss/SiliconScope/releases/download/v5.0.0/SiliconScope-Android-0.1.0.apk"><img src="docs/img/download-android.svg" height="64" alt="안드로이드 앱 다운로드"></a>
 
 Apple 공증을 마쳤고 업데이트는 앱이 알아서 받습니다. Homebrew: `brew install --cask siliconscope`
@@ -21,8 +22,8 @@ Apple 공증을 마쳤고 업데이트는 앱이 알아서 받습니다. Homebre
 대시보드와 메뉴바 아이템으로 이루어진 시스템 모니터입니다. CPU, GPU, 메모리, 전력, 온도는 물론이고 활성 상태 보기나
 터미널 모니터에서는 볼 수 없는 **Neural Engine**, **Media Engine**, **메모리 대역폭**까지 보여 줍니다.
 
-다른 기계도 함께 볼 수 있습니다. Mac, Linux GPU 박스, 서버가 암호화된 연결로 같은 창에 들어오고, 안드로이드 폰에서도
-모두 볼 수 있습니다.
+다른 기계도 함께 볼 수 있습니다. Mac, Linux GPU 박스, 서버가 암호화된 연결로 같은 창에 들어오고, iPhone, iPad,
+안드로이드 폰에서도 모두 볼 수 있습니다.
 
 *[OWC Rocket Yard](https://eshop.macsales.com/blog/99094-siliconscope-improves-upon-macos-activity-monitor-with-apple-silicon-insights/)(미국), [AAPL Ch.](https://applech2.com/archives/20260620-siliconscope-apple-silicon-mac-system-monitor.html)(일본), [ifun.de](https://www.ifun.de/siliconscope-ueberwacht-apple-ki-neural-engine-und-speicher-in-echtzeit-282222/)(독일), [MacMagazine](https://macmagazine.com.br/post/2026/09/02/monitore-todos-os-aspectos-do-seu-mac-com-o-aplicativo-siliconscope/)(브라질)에 소개됐습니다.*
 
@@ -41,7 +42,7 @@ brew install --cask siliconscope
 또는 **[⬇ 최신 DMG 다운로드](https://github.com/kennss/SiliconScope/releases/latest/download/SiliconScope.dmg)** 후 열어서 **SiliconScope**를 **응용 프로그램** 폴더로 끌어다 놓습니다.
 서명과 **Apple 공증**을 마쳤고, 이후 업데이트는 앱이 알아서 받습니다.
 
-**macOS 14 이상, Apple Silicon**이 필요합니다. [안드로이드 폰용 앱](#안드로이드-폰에서-보기)과, 함께 지켜볼 다른
+**macOS 14 이상, Apple Silicon**이 필요합니다. [iPhone, iPad, 안드로이드용 앱](#폰과-ipad에서-보기)과, 함께 지켜볼 다른
 기계에 설치하는 작은 [에이전트](#fleet-다른-기계들)도 있습니다.
 
 > **정식 출시 전 macOS(베타)는 지원하지 않습니다.** 이 프로젝트에는 Mac이 한 대뿐이고 정식 버전을
@@ -132,7 +133,9 @@ Mac에는 에이전트가 필요 없습니다. 그 Mac에서 **Settings → Shar
 **📖 [Fleet 매뉴얼](docs/fleet.md)** (영어): 헤드리스 Mac, GPU 박스, root 권한 없이 Tailscale로 붙이는 클라우드 서버,
 Intel Mac, Windows, 연결이 안 될 때 확인할 것.
 
-### 안드로이드 폰에서 보기
+<a id="안드로이드-폰에서-보기"></a>
+
+### 폰과 iPad에서 보기
 
 <p align="center">
   <img src="docs/img/phone-fleet.png" width="260" alt="폰에서 본 기계 네 대">
@@ -140,16 +143,20 @@ Intel Mac, Windows, 연결이 안 될 때 확인할 것.
   <img src="docs/img/phone-mac.png" width="260" alt="폰에서 본 Mac">
 </p>
 
-폰에서도 기계들의 상태를 볼 수 있습니다. **[⬇ APK 다운로드](https://github.com/kennss/SiliconScope/releases/download/v5.0.0/SiliconScope-Android-0.1.0.apk)** (Android 7 이상).
-아직 첫 시험 버전입니다. Fleet에 있는 기계들의 지금 상태를 보여 주기만 하고, 제어 기능은 없습니다.
+폰이나 iPad에서도 기계들의 상태를 볼 수 있습니다.
 
-1. 폰에서 APK를 엽니다. 처음에는 브라우저로 받은 앱의 설치를 허용할지 묻습니다.
-2. Mac의 SiliconScope(5.0 이상)에서 **Settings → Share this Mac to Fleet**을 켜고 **Show QR Code**를
+- **iPhone, iPad**: **[TestFlight 베타 참여](https://testflight.apple.com/join/EhqYGfw2)** (iOS 15 이상). iPadOS 17 이상의 iPad에서는 Mac 앱과
+  같은 화면이 나옵니다.
+- **안드로이드**: **[⬇ APK 다운로드](https://github.com/kennss/SiliconScope/releases/download/v5.0.0/SiliconScope-Android-0.1.0.apk)** (Android 7 이상). 처음에는 브라우저로 받은 앱의 설치를 허용할지
+  묻습니다. 앱이 스스로 업데이트하지는 않으므로, 새 버전은 [릴리즈 페이지](https://github.com/kennss/SiliconScope/releases)에서 받으면 됩니다.
+
+둘 다 첫 시험 버전입니다. Fleet에 있는 기계들의 지금 상태를 보여 주기만 하고, 제어 기능은 없습니다.
+
+1. Mac의 SiliconScope(5.0 이상)에서 **Settings → Share this Mac to Fleet**을 켜고 **Show QR Code**를
    누릅니다. 페어링한 다른 기계는 **Devices**에서 우클릭하면 같은 메뉴가 나옵니다.
-3. 폰 앱에서 <b>+</b>를 누르고 **Scan QR code**를 고릅니다.
+2. 앱에서 <b>+</b>를 누르고 **Scan QR code**를 고릅니다.
 
-폰은 내 네트워크나 Tailscale로 기계에 직접 연결합니다. 앱이 스스로 업데이트하지는 않으므로, 새 버전은
-[릴리즈 페이지](https://github.com/kennss/SiliconScope/releases)에서 받으면 됩니다.
+앱은 내 네트워크나 Tailscale로 기계에 직접 연결합니다.
 
 ## 기계를 직접 손봐야 할 때: SpectaShell
 

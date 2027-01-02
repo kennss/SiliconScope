@@ -3,6 +3,7 @@
 **English** · [Deutsch](README.de.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
 <a href="https://github.com/kennss/SiliconScope/releases/latest/download/SiliconScope.dmg"><img src="docs/img/download-mac.svg" height="64" alt="Download SiliconScope for Mac"></a>&nbsp;
+<a href="https://testflight.apple.com/join/EhqYGfw2"><img src="docs/img/download-ios.svg" height="64" alt="Get the iPhone and iPad app on TestFlight"></a>&nbsp;
 <a href="https://github.com/kennss/SiliconScope/releases/download/v5.0.0/SiliconScope-Android-0.1.0.apk"><img src="docs/img/download-android.svg" height="64" alt="Download the Android app"></a>
 
 Signed and notarized by Apple, and updates itself. With Homebrew: `brew install --cask siliconscope`
@@ -23,7 +24,7 @@ what Activity Monitor and terminal monitors don't: the **Neural Engine**, the **
 **memory bandwidth**.
 
 It watches your other machines too. Macs, Linux GPU boxes and servers join the same window over an
-encrypted connection, and an Android phone can show them all.
+encrypted connection, and an iPhone, iPad or Android phone can show them all.
 
 *Featured on [OWC Rocket Yard](https://eshop.macsales.com/blog/99094-siliconscope-improves-upon-macos-activity-monitor-with-apple-silicon-insights/) (US), [AAPL Ch.](https://applech2.com/archives/20260620-siliconscope-apple-silicon-mac-system-monitor.html) (JP), [ifun.de](https://www.ifun.de/siliconscope-ueberwacht-apple-ki-neural-engine-und-speicher-in-echtzeit-282222/) (DE) and [MacMagazine](https://macmagazine.com.br/post/2026/09/02/monitore-todos-os-aspectos-do-seu-mac-com-o-aplicativo-siliconscope/) (BR).*
 
@@ -44,7 +45,7 @@ drag **SiliconScope** into **Applications**. It is signed and **notarized by App
 itself from then on.
 
 Requires **macOS 14 or later on Apple Silicon**. There is also an
-[app for Android phones](#on-an-android-phone), and a small
+[app for iPhone, iPad and Android](#on-your-phone-or-ipad), and a small
 [agent](#fleet-your-other-machines) for the other machines you want to watch.
 
 > **Pre-release macOS is not supported.** This project has one Mac and it runs the release
@@ -138,7 +139,9 @@ encrypted and needs the machine's token, and a machine whose certificate has cha
 **📖 [Fleet manual](docs/fleet.md)**: headless Macs, GPU boxes, cloud servers over Tailscale without
 root, Intel Macs, Windows, and what to do when a machine doesn't connect.
 
-### On an Android phone
+<a id="on-an-android-phone"></a>
+
+### On your phone or iPad
 
 <p align="center">
   <img src="docs/img/phone-fleet.png" width="260" alt="Four machines on a phone">
@@ -146,17 +149,22 @@ root, Intel Macs, Windows, and what to do when a machine doesn't connect.
   <img src="docs/img/phone-mac.png" width="260" alt="A Mac on a phone">
 </p>
 
-See your machines on your phone: **[⬇ Download the APK](https://github.com/kennss/SiliconScope/releases/download/v5.0.0/SiliconScope-Android-0.1.0.apk)** (Android 7 or later).
-This is a first test version. It shows what the machines in your Fleet are doing now, and controls
+See your machines on a phone or an iPad:
+
+- **iPhone and iPad**: **[join the beta on TestFlight](https://testflight.apple.com/join/EhqYGfw2)** (iOS 15 or later). An iPad with
+  iPadOS 17 or later shows the same screens as the Mac app.
+- **Android**: **[⬇ download the APK](https://github.com/kennss/SiliconScope/releases/download/v5.0.0/SiliconScope-Android-0.1.0.apk)** (Android 7 or later). The first time, Android asks
+  you to allow installs from your browser. This app doesn't update itself: new versions appear on the
+  [releases page](https://github.com/kennss/SiliconScope/releases).
+
+Both are first test versions. They show what the machines in your Fleet are doing now, and control
 nothing.
 
-1. Open the APK on the phone. The first time, Android asks you to allow installs from your browser.
-2. On the Mac, in SiliconScope 5.0 or later, turn on **Settings → Share this Mac to Fleet** and click
+1. On the Mac, in SiliconScope 5.0 or later, turn on **Settings → Share this Mac to Fleet** and click
    **Show QR Code**. For another paired machine, right-click it in **Devices**.
-3. In the app, tap **+**, then **Scan QR code**.
+2. In the app, tap **+**, then **Scan QR code**.
 
-The phone connects straight to your machines, over your own network or Tailscale. The app doesn't
-update itself: new versions appear on the [releases page](https://github.com/kennss/SiliconScope/releases).
+The app connects straight to your machines, over your own network or Tailscale.
 
 ## When a machine needs you: SpectaShell
 

@@ -3,6 +3,7 @@
 [English](README.md) · [Deutsch](README.de.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · **日本語** · [한국어](README.ko.md)
 
 <a href="https://github.com/kennss/SiliconScope/releases/latest/download/SiliconScope.dmg"><img src="docs/img/download-mac.svg" height="64" alt="Mac 用 SiliconScope をダウンロード"></a>&nbsp;
+<a href="https://testflight.apple.com/join/EhqYGfw2"><img src="docs/img/download-ios.svg" height="64" alt="TestFlight で iPhone・iPad アプリを入手"></a>&nbsp;
 <a href="https://github.com/kennss/SiliconScope/releases/download/v5.0.0/SiliconScope-Android-0.1.0.apk"><img src="docs/img/download-android.svg" height="64" alt="Android アプリをダウンロード"></a>
 
 Apple の公証済みで、自動でアップデートされます。Homebrew の場合：`brew install --cask siliconscope`
@@ -19,7 +20,7 @@ Apple の公証済みで、自動でアップデートされます。Homebrew �
 
 **Apple Silicon 搭載 Mac が実際に何をしているのかを、`sudo` なしで表示します。** SiliconScope は、ネイティブのダッシュボードとメニューバー項目からなるシステムモニターです。CPU、GPU、メモリ、電力、温度に加えて、アクティビティモニタやターミナル系のモニターでは見えない **Neural Engine**、**Media Engine**、**メモリ帯域幅**も表示します。
 
-ほかのマシンも一緒に見られます。Mac、Linux GPU マシン、サーバーが暗号化された接続で同じウインドウに並び、Android スマートフォンからもすべて確認できます。
+ほかのマシンも一緒に見られます。Mac、Linux GPU マシン、サーバーが暗号化された接続で同じウインドウに並び、iPhone、iPad、Android スマートフォンからもすべて確認できます。
 
 *[AAPL Ch.](https://applech2.com/archives/20260620-siliconscope-apple-silicon-mac-system-monitor.html)（日本語）、[OWC Rocket Yard](https://eshop.macsales.com/blog/99094-siliconscope-improves-upon-macos-activity-monitor-with-apple-silicon-insights/)（英語）、[ifun.de](https://www.ifun.de/siliconscope-ueberwacht-apple-ki-neural-engine-und-speicher-in-echtzeit-282222/)（ドイツ語）、[MacMagazine](https://macmagazine.com.br/post/2026/09/02/monitore-todos-os-aspectos-do-seu-mac-com-o-aplicativo-siliconscope/)（ポルトガル語）で紹介されました。*
 
@@ -35,7 +36,7 @@ brew install --cask siliconscope
 
 または **[⬇ 最新の DMG をダウンロード](https://github.com/kennss/SiliconScope/releases/latest/download/SiliconScope.dmg)** して開き、**SiliconScope** を **アプリケーション** にドラッグします。署名と **Apple の公証**を済ませており、以降は自動でアップデートされます。
 
-動作環境は **macOS 14 以降 · Apple Silicon** です。[Android スマートフォン用アプリ](#android-スマートフォンで見る)と、一緒に監視したいほかのマシンに入れる小さな[エージェント](#fleet-ほかのマシンも見る)もあります。
+動作環境は **macOS 14 以降 · Apple Silicon** です。[iPhone・iPad・Android 用アプリ](#スマートフォンや-ipad-で見る)と、一緒に監視したいほかのマシンに入れる小さな[エージェント](#fleet-ほかのマシンも見る)もあります。
 
 > **リリース前の macOS（ベータ版）はサポートしていません。** このプロジェクトで使える Mac は正式版の入った 1 台だけなので、開発者ベータで起きる問題をこちらで再現・検証できません。それでも報告は歓迎しますし、実際に役立ってきました。SiliconScope は、Apple がビルドごとに名前を変える非公開の IOReport インターフェースを読んでいます。名前の変更を早く知ることができれば、一般に配布される前に修正できます。ただし、修正はベータのシードではなく正式リリースに合わせて公開します。
 
@@ -111,7 +112,9 @@ curl -fsSL https://raw.githubusercontent.com/kennss/SiliconScope/main/scripts/in
 
 **📖 [Fleet マニュアル](docs/fleet.md)**（英語）：ヘッドレスの Mac、GPU マシン、root 権限なしで Tailscale につなぐクラウドサーバー、Intel Mac、Windows、つながらないときの確認点。
 
-### Android スマートフォンで見る
+<a id="android-スマートフォンで見る"></a>
+
+### スマートフォンや iPad で見る
 
 <p align="center">
   <img src="docs/img/phone-fleet.png" width="260" alt="スマートフォンで見た 4 台のマシン">
@@ -119,13 +122,17 @@ curl -fsSL https://raw.githubusercontent.com/kennss/SiliconScope/main/scripts/in
   <img src="docs/img/phone-mac.png" width="260" alt="スマートフォンで見た Mac">
 </p>
 
-スマートフォンからもマシンの状態を確認できます。**[⬇ APK をダウンロード](https://github.com/kennss/SiliconScope/releases/download/v5.0.0/SiliconScope-Android-0.1.0.apk)**（Android 7 以降）。まだ最初のテスト版です。Fleet にあるマシンの現在の状態を表示するだけで、操作する機能はありません。
+スマートフォンや iPad からもマシンの状態を確認できます。
 
-1. スマートフォンで APK を開きます。初回は、ブラウザからのアプリのインストールを許可するかどうかを Android が確認します。
-2. Mac の SiliconScope（5.0 以降）で **Settings → Share this Mac to Fleet** をオンにし、**Show QR Code** をクリックします。ペアリング済みの別のマシンは、**Devices** で右クリックすると同じメニューが出ます。
-3. アプリで **+** をタップし、**Scan QR code** を選びます。
+- **iPhone・iPad**：**[TestFlight でベータ版に参加](https://testflight.apple.com/join/EhqYGfw2)**（iOS 15 以降）。iPadOS 17 以降の iPad では、Mac アプリと同じ画面が表示されます。
+- **Android**：**[⬇ APK をダウンロード](https://github.com/kennss/SiliconScope/releases/download/v5.0.0/SiliconScope-Android-0.1.0.apk)**（Android 7 以降）。初回は、ブラウザからのアプリのインストールを許可するかどうかを Android が確認します。アプリは自動では更新されません。新しいバージョンは[リリースページ](https://github.com/kennss/SiliconScope/releases)で公開します。
 
-スマートフォンは、自分のネットワークまたは Tailscale を通じてマシンに直接接続します。アプリは自動では更新されません。新しいバージョンは[リリースページ](https://github.com/kennss/SiliconScope/releases)で公開します。
+どちらも最初のテスト版です。Fleet にあるマシンの現在の状態を表示するだけで、操作する機能はありません。
+
+1. Mac の SiliconScope（5.0 以降）で **Settings → Share this Mac to Fleet** をオンにし、**Show QR Code** をクリックします。ペアリング済みの別のマシンは、**Devices** で右クリックすると同じメニューが出ます。
+2. アプリで **+** をタップし、**Scan QR code** を選びます。
+
+アプリは、自分のネットワークまたは Tailscale を通じてマシンに直接接続します。
 
 ## マシンを操作したくなったら: SpectaShell
 
